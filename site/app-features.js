@@ -206,7 +206,7 @@
     const host=document.getElementById('content');
     if(window.inventoryPage)return window.inventoryPage(host);
     host.textContent='Carregando estoque…';
-    import('./inventory-ui.mjs?v=protec-interface-80').then(()=>{if(page==='inventory')window.inventoryPage(host);}).catch(()=>{
+    import('./inventory-ui.mjs?v=protec-interface-81').then(()=>{if(page==='inventory')window.inventoryPage(host);}).catch(()=>{
       if(page==='inventory')host.textContent='O estoque não pôde ser carregado. Abra a seção novamente.';
     });
   };
@@ -1051,7 +1051,7 @@ document.addEventListener('change',function(event){const typeSelect=event.target
     const section = form?.querySelector('.service-extra-section');
     if (!section || !Array.isArray(draft)) return;
     for (const savedCard of draft) {
-      const card = section.querySelector(`[data-extra-card="${savedCard.code}"]`);
+      const card = section.querySelector(`[data-extra-card="${CSS.escape(String(savedCard.code))}"]`);
       if (!card) continue;
       const toggle = card.querySelector('[data-extra-toggle]');
       if (toggle) { toggle.checked = Boolean(savedCard.checked); toggle.dispatchEvent(new Event('change')); }
@@ -1852,7 +1852,7 @@ document.addEventListener('change',function(event){const typeSelect=event.target
   const makeId = () => window.crypto?.randomUUID?.() || `fs-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = './professional-updates.css?v=protec-interface-80';
+  style.href = './professional-updates.css?v=protec-interface-81';
   document.head.append(style);
 
   const loginNote = document.querySelector('.login-note');

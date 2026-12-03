@@ -21,7 +21,7 @@ for(const name of fs.readdirSync(site)){
  if(text!==original)fs.writeFileSync(file,text);
 }
 const manifestFile=path.join(site,'manifest.webmanifest'),manifest=JSON.parse(fs.readFileSync(manifestFile,'utf8'));manifest.theme_color=light.brand;manifest.background_color=light.bg;manifest.icons.forEach(icon=>icon.src=icon.src.split('?')[0]+'?v='+version);fs.writeFileSync(manifestFile,JSON.stringify(manifest,null,2)+'\n');
-const darkManifest={...manifest,theme_color:dark.brand,background_color:dark.bg,icons:manifest.icons.map(icon=>({...icon,src:icon.src.replace(/(icon-(?:maskable-)?(?:192|512))\.png/,'$1-dark.png')}))};fs.writeFileSync(path.join(site,'manifest-dark.webmanifest'),JSON.stringify(darkManifest,null,2)+'\n');
+const darkManifest={...manifest,theme_color:dark.brand,background_color:dark.bg,icons:manifest.icons};fs.writeFileSync(path.join(site,'manifest-dark.webmanifest'),JSON.stringify(darkManifest,null,2)+'\n');
 const artFile=path.join(site,'extintor-original.svg');
 const artTokens=theme=>`--surface:${theme.raised};--disc:${theme.art};--ink:${theme['art-ink']};--panel:${theme.panel};--text:${theme.text}`;
 const art=fs.readFileSync(artFile,'utf8').replace(/<style>:root\{[^}]+\}@media\(prefers-color-scheme:dark\)\{:root\{[^}]+\}\}/,

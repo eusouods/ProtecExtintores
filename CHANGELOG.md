@@ -9,6 +9,9 @@ Este arquivo guarda o diário de versões que antes ficava no README. O guia atu
 - Backup automático da API agora é **diário** (antes era semanal, às segundas). Retenção: todos dos últimos 14 dias, 1 por semana nas 8 semanas seguintes e 1 por mês até 12 meses. Os 3 mais recentes nunca são apagados e arquivos com nome fora do padrão são preservados. Regra em `api-cloudflare/src/backup-retention.mjs`, com teste em `scripts/test-backup-retention.mjs`.
 - Para o backup diário valer é preciso **publicar a API** (`wrangler deploy`). Não há migração de banco.
 - O README virou um guia curto; o histórico antigo foi movido para este arquivo sem alterações.
+- Revisão de `innerHTML`: conferi os pontos que inserem campos de texto de cliente sem `esc()`. Nenhum era explorável (são `textContent`, notificação, texto simples ou já escapados adiante). Único endurecimento: o seletor `[data-extra-card]` agora usa `CSS.escape`. Não foi uma auditoria completa das mais de 1.400 interpolações do site.
+- Ícones duplicados removidos (`icon-192-dark.png`, `icon-512-dark.png`, `icon-maskable-512-dark.png` e `protec-icon-dark.svg` eram idênticos aos claros). O `manifest-dark.webmanifest` continua com as cores escuras, mas usa os mesmos ícones; `scripts/release-theme.mjs` foi ajustado para gerar assim.
+- Versão da interface e do cache offline subiu de 80 para 81 (`theme-palette.json`, `sw.js` e referências `?v=`), para os aparelhos receberem a lista nova de arquivos. É preciso publicar o site.
 
 ---
 
