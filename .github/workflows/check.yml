@@ -17,4 +17,9 @@ jobs:
         run: |
           for f in site/*.js api-cloudflare/src/index.js; do node --check "$f"; done
           node -e "JSON.parse(require('fs').readFileSync('site/manifest.webmanifest','utf8'))"
+          node scripts/test-service-rules.mjs
+          node scripts/test-offline-rules.mjs
+          node scripts/test-equipment-registry.mjs
+          node scripts/test-backup-retention.mjs
+          node scripts/verify-theme.mjs
           node scripts/verify-site.mjs

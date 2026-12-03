@@ -1,5 +1,7 @@
 # Protec Funcionário (app nativo)
 
+> Este arquivo descreve a primeira etapa do app. O histórico atual de versões está em `CHANGELOG.md` e o guia de publicação em `README.md`.
+
 App Android de verdade (Kotlin + Jetpack Compose), sem navegador embutido (WebView).
 Conversa com a mesma API do site (Cloudflare), então os dados são os mesmos.
 
@@ -23,5 +25,7 @@ Baixe o artefato "ProtecFuncionario-APK". O app tem identificador próprio
 (`br.com.protecextintores.nativo`) e convive com o app antigo.
 
 ## Assinatura
-O APK usa uma chave fixa (`app/protec-fixa.p12`), então cada versão nova instala por cima da anterior.
-Essa chave serve só para instalar o app direto, sem loja. Não use essa chave para publicar na Play Store.
+O APK de release é assinado no GitHub Actions com a chave guardada nos segredos do repositório
+(`PROTEC_KEYSTORE_BASE64`, `PROTEC_STORE_PASSWORD`, `PROTEC_KEY_ALIAS`, `PROTEC_KEY_PASSWORD`).
+Nenhuma chave ou senha deve ficar no repositório. Manter sempre a mesma chave permite instalar
+cada versão por cima da anterior. Essa chave serve para instalar o app direto, sem loja.
