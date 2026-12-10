@@ -29,7 +29,7 @@ export const TENANT_INDEXES = [
 ];
 // Tabelas COMPARTILHADAS por todas as empresas: o cadastro de empresas e os limitadores de
 // tentativas por IP (compartilhar o limite é proposital: trocar de empresa não zera o limite).
-export const GLOBAL_TABLES = ['companies', 'login_attempts', 'customer_login_attempts', 'public_track_limits'];
+export const GLOBAL_TABLES = ['companies', 'master_sessions', 'login_attempts', 'customer_login_attempts', 'public_track_limits'];
 const SYSTEM_TABLES = ['sqlite_master', 'sqlite_sequence', 'd1_migrations', 'json_each'];
 const HIDDEN_FROM_COMPANIES = new Set([...GLOBAL_TABLES, 'd1_migrations']);
 
@@ -208,10 +208,10 @@ export async function listCompanies(env) {
   return (await env.DB.prepare('SELECT id,slug,name,status,created_at FROM companies ORDER BY id').all()).results;
 }
 
-// Empresas que devem ter backup diário (a principal sempre; as demais só se ativas).
+// Empresas que devem ter backup diário (a principal sempre; as demais se ativas ou bloqueadas: bloquear não apaga dados).
 export async function backupTargets(env) {
   const targets = [baseCompany(env)];
-  try { for (const c of await listCompanies(env)) if (c.id !== BASE_COMPANY_ID && c.status === 'active') targets.push(c); }
+  try { for (const c of await listCompanies(env)) if (c.id !== BASE_COMPANY_ID && (c.status === 'active' || c.status === 'suspended')) targets.push(c); }
   catch (error) { console.error('Lista de empresas indisponível para backup:', error); }
   return targets;
 }
@@ -253,56 +253,4 @@ const TENANT_DDL = [
 
 export async function provisionCompanyTables(tenantEnv) {
   for (const ddl of TENANT_DDL) await tenantEnv.DB.prepare(ddl).run();
-}
-
-const RESERVED_SLUGS = new Set(['api', 'media', 't', 'master', 'admin', 'www', 'app', 'static', 'site', 'login', 'painel']);
-const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
-
-// Endpoint de gestão de empresas, protegido por um segredo (MASTER_KEY) que só o dono do sistema
-// conhece. Sem esse segredo configurado, o endpoint não existe.
-export async function handleMaster(request, env, deps) {
-  const url = new URL(request.url), key = env.MASTER_KEY;
-  if (url.pathname !== '/api/master/companies' || !key || String(key).length < 16) return reply({ error: 'Não encontrado' }, 404);
-  if (await deps.loginLimited(request, env)) return reply({ error: 'Muitas tentativas. Aguarde 15 minutos.' }, 429);
-  const sent = String(request.headers.get('X-Master-Key') || '');
-  if (!deps.equal(await deps.digest(sent), await deps.digest(String(key)))) return reply({ error: 'Chave de gestão inválida.' }, 401);
-  await env.DB.prepare('DELETE FROM login_attempts WHERE ip_hash=?').bind(await deps.digest(request.headers.get('CF-Connecting-IP') || 'unknown')).run();
-
-  if (request.method === 'GET') return reply({ companies: await listCompanies(env) });
-  if (request.method !== 'POST') return reply({ error: 'Método não permitido' }, 405);
-
-  const data = await request.json().catch(() => ({}));
-  const name = String(data.name || '').trim(), slug = String(data.slug || '').trim().toLowerCase();
-  const adminUser = String(data.adminUser || 'admin').trim(), adminPassword = String(data.adminPassword || '');
-  if (name.length < 2 || name.length > 80) return reply({ error: 'Informe o nome da empresa (2 a 80 letras).' }, 400);
-  if (!/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])$/.test(slug) || RESERVED_SLUGS.has(slug)) return reply({ error: 'Endereço inválido. Use 2 a 30 letras minúsculas, números ou hífen.' }, 400);
-  if (!/^[A-Za-z0-9._-]{3,40}$/.test(adminUser)) return reply({ error: 'Usuário do administrador inválido (3 a 40 caracteres, sem espaços).' }, 400);
-  if (adminPassword.length < 8) return reply({ error: 'A senha do administrador precisa ter pelo menos 8 caracteres.' }, 400);
-
-  await ensureCompanies(env);
-  let id;
-  try {
-    const inserted = await env.DB.prepare('INSERT INTO companies(slug,name,status,created_at) VALUES(?,?,?,?)').bind(slug, name, 'provisioning', new Date().toISOString()).run();
-    id = Number(inserted.meta?.last_row_id);
-    if (!id) id = (await env.DB.prepare('SELECT id FROM companies WHERE slug=?').bind(slug).first()).id;
-  } catch (error) {
-    if (/UNIQUE|constraint/i.test(String(error.message))) return reply({ error: 'Já existe uma empresa com esse endereço.' }, 409);
-    throw error;
-  }
-  try {
-    const tenant = buildTenantEnv(env, { id, slug, name });
-    await provisionCompanyTables(tenant);
-    const salt = deps.randomHex(16), hash = await deps.passHash(adminPassword, salt);
-    const seed = deps.stateSeed(adminUser);
-    seed.settings.company = name;
-    await tenant.DB.prepare('INSERT OR IGNORE INTO admin_auth(id,username,salt,hash,iterations) VALUES(1,?,?,?,?)').bind(adminUser, salt, hash, deps.iterations).run();
-    await tenant.DB.prepare('INSERT OR IGNORE INTO app_state(id,data,updated_at) VALUES(1,?,?)').bind(JSON.stringify(seed), new Date().toISOString()).run();
-    await env.DB.prepare("UPDATE companies SET status='active' WHERE id=?").bind(id).run();
-  } catch (error) {
-    console.error('Falha ao criar empresa', slug, error);
-    await env.DB.prepare("UPDATE companies SET status='failed' WHERE id=?").bind(id).run().catch(() => {});
-    return reply({ error: 'Não foi possível concluir a criação da empresa. Ela ficou marcada como "failed" e não está acessível.' }, 500);
-  }
-  const apiBase = String(env.PUBLIC_API_URL || '').replace(/\/$/, '') + '/t/' + slug;
-  return reply({ ok: true, company: { id, slug, name, status: 'active' }, apiBase, siteParam: '?empresa=' + slug }, 201);
 }

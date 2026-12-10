@@ -1,5 +1,6 @@
 import {handleDataTools} from './data-tools.mjs';
-import {resolveCompany,handleMaster,buildTenantEnv,backupTargets} from './tenancy.mjs';
+import {resolveCompany,buildTenantEnv,backupTargets} from './tenancy.mjs';
+import {handleMaster} from './master.mjs';
 import {backupKeysToDelete} from './backup-retention.mjs';
 import {ensureWorkshopState,preserveWorkshopState} from '../../site/workshop-rules.mjs';
 import {handleTeamBilling,normalizePixKey} from './team-billing.mjs';

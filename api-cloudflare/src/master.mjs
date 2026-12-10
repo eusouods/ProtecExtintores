@@ -1,0 +1,193 @@
+// Gestão de empresas (Etapas 1 e 2). Tudo aqui é protegido pela chave de gestão (segredo MASTER_KEY).
+// Sem esse segredo (ou com menos de 16 caracteres) nada disto existe: toda rota responde "não encontrado".
+import { BASE_COMPANY_ID, baseCompany, buildTenantEnv, ensureCompanies, listCompanies, provisionCompanyTables } from './tenancy.mjs';
+import { panelHeaders, renderPanel } from './master-panel.mjs';
+
+const RESERVED_SLUGS = new Set(['api', 'media', 't', 'master', 'admin', 'www', 'app', 'static', 'site', 'login', 'painel']);
+const SESSION_MS = 30 * 60 * 1000;
+const SESSIONS_DDL = 'CREATE TABLE IF NOT EXISTS master_sessions(token_hash TEXT PRIMARY KEY,expires_at INTEGER NOT NULL)';
+const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
+const notFound = () => reply({ error: 'Não encontrado' }, 404);
+const count = value => Array.isArray(value) ? value.length : 0;
+
+async function startSession(env, deps) {
+  await env.DB.prepare(SESSIONS_DDL).run();
+  await env.DB.prepare('DELETE FROM master_sessions WHERE expires_at<?').bind(Date.now()).run();
+  const token = deps.randomHex(32);
+  await env.DB.prepare('INSERT INTO master_sessions(token_hash,expires_at) VALUES(?,?)').bind(await deps.digest(token), Date.now() + SESSION_MS).run();
+  return token;
+}
+
+async function hasSession(env, deps, token) {
+  if (!token) return false;
+  await env.DB.prepare(SESSIONS_DDL).run();
+  const row = await env.DB.prepare('SELECT expires_at FROM master_sessions WHERE token_hash=?').bind(await deps.digest(token)).first();
+  return Boolean(row && row.expires_at > Date.now());
+}
+
+async function keyMatches(deps, sent, key) { return deps.equal(await deps.digest(String(sent || '')), await deps.digest(String(key))); }
+
+// Quem pode chamar: o painel (token de sessão curta) ou o script (chave direto, com limite de tentativas).
+async function authorize(request, env, deps) {
+  const bearer = (request.headers.get('Authorization') || '').match(/^Bearer\s+([0-9a-f]{64})$/i)?.[1];
+  if (bearer) return (await hasSession(env, deps, bearer.toLowerCase())) ? null : reply({ error: 'Sessão expirada.' }, 401);
+  const sent = request.headers.get('X-Master-Key');
+  if (!sent) return reply({ error: 'Chave de gestão necessária.' }, 401);
+  if (await deps.loginLimited(request, env)) return reply({ error: 'Muitas tentativas. Aguarde 15 minutos.' }, 429);
+  if (!(await keyMatches(deps, sent, env.MASTER_KEY))) return reply({ error: 'Chave de gestão inválida.' }, 401);
+  await clearAttempts(request, env, deps);
+  return null;
+}
+
+async function clearAttempts(request, env, deps) {
+  await env.DB.prepare('DELETE FROM login_attempts WHERE ip_hash=?').bind(await deps.digest(request.headers.get('CF-Connecting-IP') || 'unknown')).run();
+}
+
+async function statsOf(env, company) {
+  if (company.status !== 'active' && company.status !== 'suspended') return null;
+  try {
+    const tenant = buildTenantEnv(env, company);
+    const row = await tenant.DB.prepare('SELECT data,updated_at FROM app_state WHERE id=1').first();
+    if (!row) return null;
+    const state = JSON.parse(row.data);
+    return { clients: count(state.clients), services: count(state.services), employees: count(state.employees), updatedAt: row.updated_at };
+  } catch (error) { console.error('Estatísticas indisponíveis para', company.slug, error); return null; }
+}
+
+async function overview(env) {
+  const companies = await listCompanies(env), out = [];
+  for (const c of companies) out.push({ ...c, is_principal: c.id === BASE_COMPANY_ID, stats: await statsOf(env, c) });
+  const summary = { total: out.length, active: 0, suspended: 0, failed: 0 };
+  for (const c of out) { if (c.status === 'active') summary.active++; else if (c.status === 'suspended') summary.suspended++; else summary.failed++; }
+  return { summary, siteUrl: env.SITE_URL || 'https://eusouods.github.io/ProtecExtintores/', companies: out };
+}
+
+const validName = name => name.length >= 2 && name.length <= 80;
+const validSlug = slug => /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])$/.test(slug) && !RESERVED_SLUGS.has(slug);
+
+async function createCompany(request, env, deps) {
+  const data = await request.json().catch(() => ({}));
+  const name = String(data.name || '').trim(), slug = String(data.slug || '').trim().toLowerCase();
+  const adminUser = String(data.adminUser || 'admin').trim(), adminPassword = String(data.adminPassword || '');
+  if (!validName(name)) return reply({ error: 'Informe o nome da empresa (2 a 80 letras).' }, 400);
+  if (!validSlug(slug)) return reply({ error: 'Endereço inválido. Use 2 a 30 letras minúsculas, números ou hífen.' }, 400);
+  if (!/^[A-Za-z0-9._-]{3,40}$/.test(adminUser)) return reply({ error: 'Usuário do administrador inválido (3 a 40 caracteres, sem espaços).' }, 400);
+  if (adminPassword.length < 8) return reply({ error: 'A senha do administrador precisa ter pelo menos 8 caracteres.' }, 400);
+
+  await ensureCompanies(env);
+  let id;
+  try {
+    const inserted = await env.DB.prepare('INSERT INTO companies(slug,name,status,created_at) VALUES(?,?,?,?)').bind(slug, name, 'provisioning', new Date().toISOString()).run();
+    id = Number(inserted.meta?.last_row_id);
+    if (!id) id = (await env.DB.prepare('SELECT id FROM companies WHERE slug=?').bind(slug).first()).id;
+  } catch (error) {
+    if (/UNIQUE|constraint/i.test(String(error.message))) return reply({ error: 'Já existe uma empresa com esse endereço.' }, 409);
+    throw error;
+  }
+  try {
+    const tenant = buildTenantEnv(env, { id, slug, name });
+    await provisionCompanyTables(tenant);
+    const salt = deps.randomHex(16), hash = await deps.passHash(adminPassword, salt);
+    const seed = deps.stateSeed(adminUser);
+    seed.settings.company = name;
+    await tenant.DB.prepare('INSERT OR IGNORE INTO admin_auth(id,username,salt,hash,iterations) VALUES(1,?,?,?,?)').bind(adminUser, salt, hash, deps.iterations).run();
+    await tenant.DB.prepare('INSERT OR IGNORE INTO app_state(id,data,updated_at) VALUES(1,?,?)').bind(JSON.stringify(seed), new Date().toISOString()).run();
+    await env.DB.prepare("UPDATE companies SET status='active' WHERE id=?").bind(id).run();
+  } catch (error) {
+    console.error('Falha ao criar empresa', slug, error);
+    await env.DB.prepare("UPDATE companies SET status='failed' WHERE id=?").bind(id).run().catch(() => {});
+    return reply({ error: 'Não foi possível concluir a criação da empresa. Ela ficou marcada como "failed" e não está acessível.' }, 500);
+  }
+  const apiBase = String(env.PUBLIC_API_URL || '').replace(/\/$/, '') + '/t/' + slug;
+  return reply({ ok: true, company: { id, slug, name, status: 'active' }, apiBase, siteParam: '?empresa=' + slug }, 201);
+}
+
+async function updateCompany(request, env, slug) {
+  await ensureCompanies(env);
+  const company = await env.DB.prepare('SELECT id,slug,name,status FROM companies WHERE slug=?').bind(slug).first();
+  if (!company) return reply({ error: 'Empresa não encontrada.' }, 404);
+  const data = await request.json().catch(() => ({}));
+  const changes = [];
+  if (data.name !== undefined) {
+    const name = String(data.name).trim();
+    if (!validName(name)) return reply({ error: 'Informe o nome da empresa (2 a 80 letras).' }, 400);
+    changes.push(['name', name]);
+  }
+  if (data.status !== undefined) {
+    if (!['active', 'suspended'].includes(data.status)) return reply({ error: 'Situação inválida.' }, 400);
+    if (company.id === BASE_COMPANY_ID && data.status !== 'active') return reply({ error: 'A empresa principal não pode ser bloqueada.' }, 400);
+    if (company.status !== 'active' && company.status !== 'suspended') return reply({ error: 'Esta empresa não está pronta e não pode ser ativada ou bloqueada.' }, 409);
+    changes.push(['status', data.status]);
+  }
+  if (!changes.length) return reply({ error: 'Nada para alterar.' }, 400);
+  for (const [column, value] of changes) await env.DB.prepare('UPDATE companies SET ' + column + '=? WHERE id=?').bind(value, company.id).run();
+  // O nome também aparece no painel da própria empresa (configurações).
+  const name = changes.find(([column]) => column === 'name')?.[1];
+  if (name && (company.status === 'active' || company.status === 'suspended')) {
+    try {
+      const tenant = buildTenantEnv(env, { ...company, ...(company.id === BASE_COMPANY_ID ? baseCompany(env) : {}), name });
+      const row = await tenant.DB.prepare('SELECT data FROM app_state WHERE id=1').first();
+      if (row) { const state = JSON.parse(row.data); state.settings = state.settings || {}; state.settings.company = name; await tenant.DB.prepare('UPDATE app_state SET data=?,updated_at=? WHERE id=1').bind(JSON.stringify(state), new Date().toISOString()).run(); }
+    } catch (error) { console.error('Nome não propagado para', company.slug, error); }
+  }
+  const fresh = await env.DB.prepare('SELECT id,slug,name,status,created_at FROM companies WHERE id=?').bind(company.id).first();
+  return reply({ ok: true, company: fresh });
+}
+
+async function resetAdminPassword(request, env, deps, slug) {
+  await ensureCompanies(env);
+  const company = await env.DB.prepare('SELECT id,slug,name,status FROM companies WHERE slug=?').bind(slug).first();
+  if (!company) return reply({ error: 'Empresa não encontrada.' }, 404);
+  if (company.status !== 'active' && company.status !== 'suspended') return reply({ error: 'Esta empresa não está pronta.' }, 409);
+  const data = await request.json().catch(() => ({}));
+  const password = String(data.password || '');
+  if (password.length < 8 || password.length > 200) return reply({ error: 'A senha precisa ter de 8 a 200 caracteres.' }, 400);
+  const tenant = buildTenantEnv(env, company.id === BASE_COMPANY_ID ? { ...baseCompany(env), name: company.name } : company);
+  const admin = await tenant.DB.prepare('SELECT username FROM admin_auth WHERE id=1').first();
+  if (!admin) return reply({ error: 'Esta empresa ainda não tem administrador.' }, 409);
+  const salt = deps.randomHex(16), hash = await deps.passHash(password, salt);
+  await tenant.DB.prepare('UPDATE admin_auth SET salt=?,hash=?,iterations=? WHERE id=1').bind(salt, hash, deps.iterations).run();
+  await tenant.DB.prepare("DELETE FROM sessions WHERE role='admin'").run();
+  return reply({ ok: true, username: admin.username });
+}
+
+export async function handleMaster(request, env, deps) {
+  const key = env.MASTER_KEY;
+  if (!key || String(key).length < 16) return notFound();
+  const url = new URL(request.url), path = url.pathname.replace(/\/+$/, ''), method = request.method;
+
+  if (path === '/api/master/painel' && method === 'GET') {
+    const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
+    return new Response(renderPanel(nonce), { status: 200, headers: panelHeaders(nonce) });
+  }
+
+  if (path === '/api/master/login' && method === 'POST') {
+    if (await deps.loginLimited(request, env)) return reply({ error: 'Muitas tentativas. Aguarde 15 minutos.' }, 429);
+    const data = await request.json().catch(() => ({}));
+    if (!(await keyMatches(deps, data.key, key))) return reply({ error: 'Chave de gestão inválida.' }, 401);
+    await clearAttempts(request, env, deps);
+    return reply({ token: await startSession(env, deps), expiresInSeconds: SESSION_MS / 1000 });
+  }
+
+  const route = path.match(/^\/api\/master\/(companies|logout)(?:\/([a-z0-9-]{1,40}))?(?:\/(admin))?$/);
+  if (!route) return notFound();
+  const denied = await authorize(request, env, deps);
+  if (denied) return denied;
+  const [, collection, slug, sub] = route;
+
+  if (collection === 'logout' && method === 'POST' && !slug) {
+    const bearer = (request.headers.get('Authorization') || '').match(/^Bearer\s+([0-9a-f]{64})$/i)?.[1];
+    if (bearer) await env.DB.prepare('DELETE FROM master_sessions WHERE token_hash=?').bind(await deps.digest(bearer.toLowerCase())).run();
+    return reply({ ok: true });
+  }
+  if (collection !== 'companies') return notFound();
+  if (!slug) {
+    if (method === 'GET') return reply(await overview(env));
+    if (method === 'POST') return createCompany(request, env, deps);
+    return reply({ error: 'Método não permitido' }, 405);
+  }
+  if (!sub && method === 'PATCH') return updateCompany(request, env, slug);
+  if (sub === 'admin' && method === 'POST') return resetAdminPassword(request, env, deps, slug);
+  return reply({ error: 'Método não permitido' }, 405);
+}

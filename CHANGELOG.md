@@ -2,6 +2,14 @@
 
 Este arquivo guarda o diário de versões que antes ficava no README. O guia atual de uso e publicação está em `README.md`.
 
+## Multiempresa — Etapa 2 (painel de gestão) (sem número de versão)
+
+- Nova página de gestão em `/api/master/painel`, servida pela própria API (sem passar pelo site público nem pelo app offline), com login pela chave `MASTER_KEY` e sessão de 30 minutos. A chave não fica guardada no navegador; tentativas erradas são limitadas por IP.
+- No painel: visão geral (total, ativas, bloqueadas), lista com clientes/serviços/funcionários e última alteração de cada empresa, criar, renomear (o nome também muda dentro do painel da empresa), bloquear e reativar, copiar/abrir o link e redefinir a senha do administrador (encerra as sessões de administrador antigas). A empresa principal não pode ser bloqueada.
+- Bloquear derruba qualquer acesso à empresa mas preserva os dados; empresas bloqueadas continuam no backup diário.
+- A gestão foi separada em `master.mjs` (API) e `master-panel.mjs` (página). A página é montada só com `textContent` e usa CSP com nonce.
+- Novos testes: `scripts/test-master-panel.mjs` (API) e `scripts/test-master-panel-ui.mjs` (página, opcional, precisa do jsdom).
+
 ## Multiempresa — Etapa 1 (base) (sem número de versão)
 
 - A API agora atende várias empresas. A empresa principal segue usando as tabelas e arquivos de sempre, sem renomear nem mover nada. Cada empresa nova recebe tabelas próprias (`t<N>_...`) e pasta própria de arquivos (`c<N>/`), escolhidas por uma camada única (`api-cloudflare/src/tenancy.mjs`) antes de qualquer consulta; uma consulta a tabela desconhecida é bloqueada nas empresas novas.
