@@ -20,8 +20,8 @@ function attachVideos(root){root.querySelectorAll('[data-private-video]').forEac
  button.disabled=true;
  try{
   const url=new URL(button.dataset.privateVideo),base=new URL(API_BASE_URL);
-  if(url.origin!==base.origin || !url.pathname.startsWith('/media/service-media/'))throw Error('Endereço de vídeo inválido.');
-  const response=await apiCall(url.pathname);
+  const basePath=base.pathname.replace(/\/$/,''),rel=basePath&&url.pathname.startsWith(basePath+'/')?url.pathname.slice(basePath.length):url.pathname;if(url.origin!==base.origin || !rel.startsWith('/media/service-media/'))throw Error('Endereço de vídeo inválido.');
+  const response=await apiCall(rel);
   if(!response.ok)throw Error('Não foi possível carregar o vídeo. Entre novamente e tente outra vez.');
   const objectURL=URL.createObjectURL(await response.blob());privateUrls.push(objectURL);
   const video=document.createElement('video');video.controls=true;video.playsInline=true;video.src=objectURL;video.className='service-evidence-player';

@@ -40,6 +40,28 @@ Actions → **Build Android APK** → Run workflow → `main`. O APK é assinado
 - O workflow usa estes segredos do GitHub: `PROTEC_KEYSTORE_BASE64`, `PROTEC_STORE_PASSWORD`, `PROTEC_KEY_ALIAS` e `PROTEC_KEY_PASSWORD`.
 - Guarde uma cópia da chave e das senhas em um cofre seguro fora do GitHub. Sem a chave não é possível atualizar o app já instalado.
 
+## Várias empresas (multiempresa)
+
+A API atende mais de uma empresa. A **empresa principal** é a original: usa as mesmas tabelas e arquivos de sempre, e os endereços antigos (`/api/...`, `/media/...`) continuam valendo. Cada **empresa nova** ganha tabelas próprias (`t<N>_...`) e uma pasta própria de arquivos (`c<N>/`), então uma não consegue ler nem gravar dados da outra. O endereço dela é `/t/<endereço-da-empresa>/api/...`.
+
+Para ligar o cadastro de empresas (uma vez só), crie uma chave de gestão com pelo menos 16 caracteres e guarde como segredo da API:
+
+```powershell
+npx.cmd wrangler secret put MASTER_KEY
+```
+
+Sem esse segredo, o endpoint de gestão simplesmente não existe. Depois, para criar e listar empresas (no CMD, na raiz do projeto):
+
+```powershell
+set PROTEC_MASTER_KEY=a-mesma-chave-do-segredo
+node scripts/criar-empresa.mjs
+node scripts/criar-empresa.mjs --listar
+```
+
+Cada empresa abre o site pelo link `https://SEU-SITE/?empresa=endereco-da-empresa` (o navegador lembra a escolha). Sem o parâmetro, abre a empresa principal.
+
+Limites desta etapa: o visual e os textos fixos do site ainda são os da ProtecExtintores (só o nome da empresa e os dados mudam); o app Android nativo continua apontando para a empresa principal; a tela de gestão de empresas, planos e cobrança ficam para as próximas etapas.
+
 ## Backups
 
 - A API grava um backup **por dia** (06:00 UTC) no R2, em `backups/estado-AAAA-MM-DD.json`, e aplica a retenção de `api-cloudflare/src/backup-retention.mjs`: 14 dias completos, 1 por semana por 8 semanas e 1 por mês por 12 meses.
@@ -56,6 +78,7 @@ node scripts/test-service-rules.mjs
 node scripts/test-offline-rules.mjs
 node scripts/test-equipment-registry.mjs
 node scripts/test-backup-retention.mjs
+node scripts/test-multi-company.mjs   # isolamento entre empresas (antes: npm.cmd ci dentro de api-cloudflare)
 ```
 
 `scripts/test-site-navigation.mjs` precisa do Chrome instalado. `scripts/test-offline-api.mjs` usa somente uma API local de testes; não aponte para dados reais.

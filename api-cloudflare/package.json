@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "db:remote": "wrangler d1 migrations apply protecextintores-db --remote"
+    "db:remote": "wrangler d1 migrations apply protecextintores-db --remote",
+    "test:empresas": "node ../scripts/test-multi-company.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.44.0"

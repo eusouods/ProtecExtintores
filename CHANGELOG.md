@@ -2,6 +2,16 @@
 
 Este arquivo guarda o diário de versões que antes ficava no README. O guia atual de uso e publicação está em `README.md`.
 
+## Multiempresa — Etapa 1 (base) (sem número de versão)
+
+- A API agora atende várias empresas. A empresa principal segue usando as tabelas e arquivos de sempre, sem renomear nem mover nada. Cada empresa nova recebe tabelas próprias (`t<N>_...`) e pasta própria de arquivos (`c<N>/`), escolhidas por uma camada única (`api-cloudflare/src/tenancy.mjs`) antes de qualquer consulta; uma consulta a tabela desconhecida é bloqueada nas empresas novas.
+- Endereços novos `/t/<empresa>/api/...` e `/t/<empresa>/media/...`; os antigos continuam sendo a empresa principal.
+- Migração `0006_companies.sql` cria o cadastro de empresas (aditiva; a API também cria sozinha se ainda não foi aplicada).
+- Endpoint de gestão `/api/master/companies`, protegido pelo segredo `MASTER_KEY` (inexistente enquanto o segredo não for criado), e o script `scripts/criar-empresa.mjs`.
+- Backup diário passa a rodar para cada empresa ativa, cada um na pasta da própria empresa.
+- Site: `config.js` escolhe a empresa por `?empresa=...`; ao trocar de empresa no mesmo navegador o login anterior é apagado; contatos e CNPJ da principal não aparecem nas outras. A conferência do endereço de vídeos de serviço passou a aceitar o caminho `/t/<empresa>/`.
+- Novo teste `scripts/test-multi-company.mjs` (isolamento de login, sessões, dados, arquivos, backup, exportação, reset e restauração).
+
 ## Atualização de segurança e limpeza (sem número de versão)
 
 - Removida a pasta antiga `android-nativo/`, que continha o arquivo de chave `protec-fixa.p12` e a senha dessa chave escrita no código. O app atual (`app/`) usa só os segredos do GitHub para assinar.

@@ -207,8 +207,8 @@ async function staffAction(action,id){
 function details(s){
   return openOrderDetail(s,{onAction:(action,id)=>staffAction(action,id).catch(error=>notify(friendly(error))),readVideo:async url=>{
     if(url.startsWith('local:')){const op=ops.find(o=>o.id===url.slice(6));if(!op)throw Error('Vídeo não encontrado no aparelho.');return vault.blobGet(op.payload.blobKey,op.payload.mime)}
-    const parsed=new URL(url),api=new URL(base);if(parsed.origin!==api.origin||!parsed.pathname.startsWith('/media/service-media/'))throw Error('Endereço de vídeo inválido.');
-    const r=await window.apiCall(parsed.pathname);if(!r.ok)throw Error('Conecte-se para carregar este vídeo no aparelho.');return r.blob();
+    const parsed=new URL(url),api=new URL(base);const basePath=api.pathname.replace(/\/$/,''),rel=basePath&&parsed.pathname.startsWith(basePath+'/')?parsed.pathname.slice(basePath.length):parsed.pathname;if(parsed.origin!==api.origin||!rel.startsWith('/media/service-media/'))throw Error('Endereço de vídeo inválido.');
+    const r=await window.apiCall(rel);if(!r.ok)throw Error('Conecte-se para carregar este vídeo no aparelho.');return r.blob();
   }});
 }
 async function openQueue(){

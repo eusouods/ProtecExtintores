@@ -224,7 +224,7 @@ export function openOrderDetail(s,{readVideo,onAction}={}){
   catch(error){button.disabled=false;button.textContent='Tentar abrir vídeo novamente';window.toast(error.message||'Não foi possível abrir o vídeo.');}
  });
 }
-async function privateVideo(value){const url=new URL(value),api=new URL(API_BASE_URL);if(url.origin!==api.origin||!url.pathname.startsWith('/media/service-media/'))throw Error('Endereço de vídeo inválido.');const r=await window.apiCall(url.pathname);if(!r.ok)throw Error('Conecte-se e confirme seu acesso para assistir ao vídeo.');return r.blob();}
+async function privateVideo(value){const url=new URL(value),api=new URL(API_BASE_URL);const basePath=api.pathname.replace(/\/$/,''),rel=basePath&&url.pathname.startsWith(basePath+'/')?url.pathname.slice(basePath.length):url.pathname;if(url.origin!==api.origin||!rel.startsWith('/media/service-media/'))throw Error('Endereço de vídeo inválido.');const r=await window.apiCall(rel);if(!r.ok)throw Error('Conecte-se e confirme seu acesso para assistir ao vídeo.');return r.blob();}
 
 function enhanceFinance(){
  const host=document.getElementById('content');if(window.page!=='finance'||!host||host.querySelector('#opsFinance'))return;
