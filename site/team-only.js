@@ -29,7 +29,6 @@
 
   const enter = () => { if (typeof window.showLogin === 'function') window.showLogin(); };
   window.showStore = enter;
-  window.showPublicPage = () => {};
 
   // Páginas do cliente final nunca abrem, nem por link direto ou por estado antigo guardado no aparelho.
   const originalGo = window.go;
