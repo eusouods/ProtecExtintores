@@ -1,6 +1,6 @@
 // Gestão de empresas (Etapas 1 e 2). Tudo aqui é protegido pela chave de gestão (segredo MASTER_KEY).
 // Sem esse segredo (ou com menos de 16 caracteres) nada disto existe: toda rota responde "não encontrado".
-import { BASE_COMPANY_ID, baseCompany, buildTenantEnv, ensureCompanies, listCompanies, provisionCompanyTables } from './tenancy.mjs';
+import { BASE_COMPANY_ID, TENANT_TABLES, baseCompany, buildTenantEnv, ensureCompanies, listCompanies, provisionCompanyTables } from './tenancy.mjs';
 import { panelHeaders, renderPanel } from './master-panel.mjs';
 import { BillingError, billingOverview, cancelInvoice, companyBillingDetail, createInvoice, createPlan, ensureBilling, getSettings, listPlans, markPaid, reconcileCompany, runBilling, saveBilling, saveSettings, updatePlan } from './billing.mjs';
 
@@ -201,6 +201,31 @@ async function findCompany(env, slug) {
 const readBody = request => request.json().catch(() => ({}));
 const wrongMethod = () => reply({ error: 'Método não permitido' }, 405);
 
+async function deleteCompany(request, env, slug) {
+  const company = await findCompany(env, slug);
+  if (!company) return reply({ error: 'Empresa não encontrada.' }, 404);
+  if (Number(company.id) === BASE_COMPANY_ID) return reply({ error: 'A empresa principal não pode ser excluída.' }, 403);
+  const body = await readBody(request);
+  if (body.confirmation !== company.slug) return reply({ error: 'Digite o endereço exato da empresa para confirmar.' }, 400);
+  if (!env.MEDIA) return reply({ error: 'Armazenamento indisponível. Nenhum dado foi excluído.' }, 503);
+  const id = Number(company.id);
+  if (!Number.isSafeInteger(id) || id <= BASE_COMPANY_ID) return reply({ error: 'Identificador inválido.' }, 400);
+  await env.DB.prepare("UPDATE companies SET status='deleting' WHERE id=?").bind(id).run();
+  const prefix = 'c' + id + '/';
+  for (;;) {
+    const page = await env.MEDIA.list({ prefix });
+    if (!page.objects.length) break;
+    await env.MEDIA.delete(page.objects.map(object => object.key));
+  }
+  await ensureBilling(env);
+  const statements = TENANT_TABLES.map(table => env.DB.prepare('DROP TABLE IF EXISTS "t' + id + '_' + table + '"'));
+  statements.push(env.DB.prepare('DELETE FROM billing_invoices WHERE company_id=?').bind(id));
+  statements.push(env.DB.prepare('DELETE FROM company_billing WHERE company_id=?').bind(id));
+  statements.push(env.DB.prepare('DELETE FROM companies WHERE id=?').bind(id));
+  await env.DB.batch(statements);
+  return reply({ ok: true });
+}
+
 async function dispatch(request, env, deps, method, seg, { slugOk, idOk }) {
   const [first, second, third] = seg;
   if (first === 'logout' && seg.length === 1) {
@@ -212,7 +237,11 @@ async function dispatch(request, env, deps, method, seg, { slugOk, idOk }) {
   if (first === 'companies') {
     if (!second) { if (method === 'GET') return reply(await overview(env)); if (method === 'POST') return createCompany(request, env, deps); return wrongMethod(); }
     if (!slugOk(second)) return notFound();
-    if (!third) return method === 'PATCH' ? updateCompany(request, env, second) : wrongMethod();
+    if (!third) {
+      if (method === 'PATCH') return updateCompany(request, env, second);
+      if (method === 'DELETE') return deleteCompany(request, env, second);
+      return wrongMethod();
+    }
     if (third === 'admin') {
       if (method === 'POST') return resetAdminPassword(request, env, deps, second);
       if (method === 'PATCH') return updateAdminUsername(request, env, deps, second);

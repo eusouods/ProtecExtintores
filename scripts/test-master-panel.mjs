@@ -26,6 +26,23 @@ let token;
 const counts = ({ billing, ...rest }) => rest; // o resumo de cobrança é testado em test-billing.mjs
 const login = async (ip = '203.0.113.9') => (await must(call('/api/master/login', { method: 'POST', body: { key: KEY }, ip }))).token;
 
+await test('Exclusão definitiva é isolada e exige confirmação', async () => {
+  const session = await login();
+  const created = await must(call('/api/master/companies', { method: 'POST', bearer: session, body: { name: 'Empresa Exclusão', slug: 'exclusao-teste', adminPassword: 'Senha-Teste-123' } }), 201);
+  const id = created.company.id;
+  await env.MEDIA.put('c' + id + '/backups/teste.json', 'backup');
+  await env.MEDIA.put('c' + id + '/imagem.png', 'imagem');
+  await env.MEDIA.put('backups/principal.json', 'preservar');
+  await must(call('/api/master/companies/protec', { method: 'DELETE', bearer: session, body: { confirmation: 'protec' } }), 403);
+  await must(call('/api/master/companies/exclusao-teste', { method: 'DELETE', bearer: session, body: { confirmation: 'errado' } }), 400);
+  assert.ok(env.MEDIA.files.has('c' + id + '/imagem.png'));
+  await must(call('/api/master/companies/exclusao-teste', { method: 'DELETE', bearer: session, body: { confirmation: 'exclusao-teste' } }));
+  assert.equal([...env.MEDIA.files.keys()].some(key => key.startsWith('c' + id + '/')), false);
+  assert.ok(env.MEDIA.files.has('backups/principal.json'));
+  assert.equal(env.DB.raw.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name=?").get('t' + id + '_app_state').n, 0);
+  await must(call('/t/exclusao-teste/api/public'), 404);
+});
+
 await test('Página: é servida com cabeçalhos de segurança e nunca como HTML solto de dados', async () => {
   const r = await call('/api/master/painel');
   assert.equal(r.status, 200); assert.match(r.headers.get('Content-Type'), /text\/html/);
@@ -166,7 +183,7 @@ await test('Rotas desconhecidas e métodos errados', async () => {
   const t = await login('203.0.113.50');
   await must(call('/api/master/outra-coisa', { bearer: t }), 404);
   await must(call('/api/master/companies', { method: 'DELETE', bearer: t }), 405);
-  await must(call('/api/master/companies/protec', { method: 'DELETE', bearer: t }), 405);
+  await must(call('/api/master/companies/protec', { method: 'DELETE', bearer: t }), 403);
   await must(call('/api/master/companies/protec/admin', { bearer: t }), 405);
   await must(call('/api/master/companies/protec/outro', { method: 'POST', bearer: t, body: {} }), 404);
 });
