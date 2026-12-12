@@ -63,7 +63,7 @@ await test('Acesso: sem sessão, com sessão falsa ou com chave errada nada é l
 await test('Visão geral: resumo, empresa principal com números e link do site', async () => {
   await must(call('/api/login', { method: 'POST', body: { username: 'admin', password: 'Senha-Principal-123' } })); // em produção a principal já tem dados
   const r = await must(call('/api/master/companies', { bearer: token }));
-  assert.deepEqual(counts(r.summary), { total: 1, active: 1, suspended: 0, failed: 0 });
+  assert.deepEqual(counts(r.summary), { total: 1, active: 1, suspended: 0, archived: 0, failed: 0 });
   assert.match(r.siteUrl, /^https:\/\/.+\/$/);
   const [principal] = r.companies;
   assert.equal(principal.slug, 'protec'); assert.equal(principal.is_principal, true);
@@ -78,7 +78,7 @@ await test('Criar: pelo painel, com validações, e a empresa nova já entra e a
   await must(call('/api/master/companies', { method: 'POST', bearer: token, body: { name: 'Repetida', slug: 'extintores-sul', adminPassword: 'Senha-Sul-12345' } }), 409);
   await must(call('/t/extintores-sul/api/login', { method: 'POST', body: { username: 'dono-sul', password: 'Senha-Sul-12345' } }));
   const r = await must(call('/api/master/companies', { bearer: token }));
-  assert.deepEqual(counts(r.summary), { total: 2, active: 2, suspended: 0, failed: 0 });
+  assert.deepEqual(counts(r.summary), { total: 2, active: 2, suspended: 0, archived: 0, failed: 0 });
   const sul = r.companies.find(c => c.slug === 'extintores-sul');
   assert.deepEqual([sul.is_principal, sul.stats.clients, sul.stats.services, sul.stats.adminUsername], [false, 0, 0, 'dono-sul']);
 });

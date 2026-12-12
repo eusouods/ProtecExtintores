@@ -60,8 +60,8 @@ async function statsOf(env, company) {
 async function overview(env) {
   const companies = await listCompanies(env), billing = await billingOverview(env, companies), out = [];
   for (const c of companies) out.push({ ...c, is_principal: c.id === BASE_COMPANY_ID, stats: await statsOf(env, c), billing: billing.perCompany.get(c.id) ?? null });
-  const summary = { total: out.length, active: 0, suspended: 0, failed: 0, billing: billing.summary };
-  for (const c of out) { if (c.status === 'active') summary.active++; else if (c.status === 'suspended') summary.suspended++; else summary.failed++; }
+  const summary = { total: out.length, active: 0, suspended: 0, archived: 0, failed: 0, billing: billing.summary };
+  for (const c of out) { if (c.status === 'active') summary.active++; else if (c.status === 'suspended') summary.suspended++; else if (c.status === 'archived') summary.archived++; else summary.failed++; }
   return { summary, today: billing.today, siteUrl: env.SITE_URL || 'https://eusouods.github.io/ProtecExtintores/', companies: out };
 }
 
@@ -119,9 +119,9 @@ async function updateCompany(request, env, slug) {
     changes.push(['name', name]);
   }
   if (data.status !== undefined) {
-    if (!['active', 'suspended'].includes(data.status)) return reply({ error: 'Situação inválida.' }, 400);
+    if (!['active', 'suspended', 'archived'].includes(data.status)) return reply({ error: 'Situação inválida.' }, 400);
     if (company.id === BASE_COMPANY_ID && data.status !== 'active') return reply({ error: 'A empresa principal não pode ser bloqueada.' }, 400);
-    if (company.status !== 'active' && company.status !== 'suspended') return reply({ error: 'Esta empresa não está pronta e não pode ser ativada ou bloqueada.' }, 409);
+    if (!['active', 'suspended', 'archived'].includes(company.status)) return reply({ error: 'Esta empresa não está pronta e não pode ser alterada.' }, 409);
     changes.push(['status', data.status]);
   }
   if (!changes.length) return reply({ error: 'Nada para alterar.' }, 400);

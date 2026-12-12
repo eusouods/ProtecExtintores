@@ -217,10 +217,10 @@ export async function listCompanies(env) {
   return (await env.DB.prepare('SELECT id,slug,name,status,created_at FROM companies ORDER BY id').all()).results;
 }
 
-// Empresas que devem ter backup diário (a principal sempre; as demais se ativas ou bloqueadas: bloquear não apaga dados).
+// Empresas que devem ter backup diário (a principal sempre; bloquear ou arquivar não apaga dados).
 export async function backupTargets(env) {
   const targets = [baseCompany(env)];
-  try { for (const c of await listCompanies(env)) if (c.id !== BASE_COMPANY_ID && (c.status === 'active' || c.status === 'suspended')) targets.push(c); }
+  try { for (const c of await listCompanies(env)) if (c.id !== BASE_COMPANY_ID && ['active', 'suspended', 'archived'].includes(c.status)) targets.push(c); }
   catch (error) { console.error('Lista de empresas indisponível para backup:', error); }
   return targets;
 }
@@ -237,6 +237,7 @@ export async function resolveCompany(request, env) {
   const fail = (message, status) => ({ response: new Response(JSON.stringify({ error: message }), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } }) });
   if (!company) return fail('Empresa não encontrada.', 404);
   if (company.status === 'suspended') return fail('O acesso desta empresa está suspenso.', 403);
+  if (company.status === 'archived') return fail('Esta empresa está arquivada.', 403);
   if (company.status !== 'active') return fail('Empresa indisponível no momento.', 503);
   if (rest === '/' && company.id !== BASE_COMPANY_ID) {
     const site = env.SITE_URL || 'https://eusouods.github.io/ProtecExtintores/';
