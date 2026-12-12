@@ -18,10 +18,9 @@ const adminToken = async env => (await must(call(env, '/api/login', { method: 'P
 const settingsOf = async (env, bearer) => { const s = await must(call(env, '/api/admin/state', { bearer })); return (s.state || s).settings; };
 let passed = 0; const test = async (name, fn) => { await fn(); passed++; console.log('ok -', name); };
 
-await test('Regras: só as rotas do cliente e da loja são fechadas', () => {
-  assert.deepEqual(featuresFor({ id: 1 }), { customerArea: false });
-  for (const p of ['/api/customer/login', '/api/customer', '/api/customer/care/claims', '/api/public/orders', '/api/public/reviews', '/api/public/track']) assert.equal(featureBlocks({ id: 1 }, p), true, p);
-  for (const p of ['/api/public', '/api/login', '/api/admin/state', '/api/employee/services', '/api/seller/services', '/api/capabilities', '/api/customers', '/api/publicity', '/media/x.png']) assert.equal(featureBlocks({ id: 1 }, p), false, p);
+await test('Regras: a área pública e o rastreamento acompanham a configuração do site', () => {
+  assert.deepEqual(featuresFor({ id: 1 }), { customerArea: true });
+  for (const p of ['/api/customer/login', '/api/customer', '/api/customer/care/claims', '/api/public/orders', '/api/public/reviews', '/api/public/track', '/api/public', '/api/login', '/api/admin/state', '/api/employee/services', '/api/seller/services', '/api/capabilities', '/api/customers', '/api/publicity', '/media/x.png']) assert.equal(featureBlocks({ id: 1 }, p), false, p);
 });
 
 await test('Limpeza única: empresa existente perde nome e logo antigos, com cópia de segurança antes', async () => {
