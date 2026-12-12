@@ -68,3 +68,13 @@ html:root body #dashboard .admin-top-right>.protec-search-toggle span{display:no
 html:root body #dashboard .admin-top-right>.mobile-panel-alert{display:inline-flex!important}
 @media(min-width:900px){html:root body #dashboard .admin-top-right>.protec-search-toggle{width:min(280px,24vw)!important;flex:0 1 280px!important;padding:0 12px!important;border-radius:10px!important;background:var(--ui-raised)!important;border-color:var(--ui-border)!important;gap:9px;justify-content:flex-start!important;backdrop-filter:none!important}html:root body #dashboard .admin-top-right>.protec-search-toggle span{display:block;color:var(--ui-muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 @media(max-width:650px){html:root body #dashboard .admin-top-right>.material-profile{display:none}html:root body #dashboard .admin-top-right>.mobile-panel-alert{display:inline-flex!important}}
+
+.material-overview-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 22px}
+html:root body #dashboard .material-overview-card{display:flex;align-items:center;gap:12px;min-width:0;min-height:94px;padding:14px;border:1px solid var(--ui-border);border-radius:14px;background:var(--ui-panel);color:var(--ui-text);box-shadow:0 2px 7px rgb(var(--ui-scrim-rgb)/.08);text-align:left;cursor:pointer}
+.material-overview-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:50%;background:var(--ui-selected);color:var(--ui-action)}
+.material-overview-icon[data-kind="alert"]{background:var(--ui-warning-bg);color:var(--ui-warning)}
+.material-overview-icon svg{width:21px;height:21px}
+.material-overview-label{display:grid;min-width:0;gap:4px;font-size:12px;line-height:1.25;color:var(--ui-muted)}
+.material-overview-label strong{font-size:22px;line-height:1.1;color:var(--ui-text);font-variant-numeric:tabular-nums}
+.material-operation-title{font-size:15px;margin:0 0 10px;color:var(--ui-text)}
+@media(max-width:760px){.material-overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.material-overview-card{min-height:82px!important;padding:12px!important}.material-overview-icon{width:36px;height:36px}}

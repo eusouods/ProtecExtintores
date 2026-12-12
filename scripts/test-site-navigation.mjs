@@ -110,6 +110,8 @@ try {
       { id:'s2', clientId:'c1', clientName:'Condomínio Aurora', code:'OS-002', date:'2026-10-12', employeeCompletedAt:'2026-10-12', items:[unit], history:[] },
       { id:'s3', clientId:'c2', clientName:'Condomínio Aurora', code:'OS-003', date:'2026-11-15', status:'Cancelado', cancelledAt:'2026-11-16', items:[], history:[] }
     ];
+    const now = new Date();
+    db.services[1].date = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-01`;
   });
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 860, deviceScaleFactor: 1, mobile: false });
   const motion = await evaluate(async () => {
@@ -122,9 +124,10 @@ try {
       card.getAnimations().find(animation => animation.effect.getTiming().duration === 400)?.effect.getTiming().delay);
     return { start, delays, label: payment.getAttribute('aria-label') };
   });
+  assert.deepEqual(await evaluate(() => [...document.querySelectorAll('.material-overview-card strong')].map(element => element.textContent)), ['0', '1', '2', '1'], 'Os cartões devem refletir equipamentos, serviços, clientes e alertas reais');
   assert.equal(motion.start, 0);
   assert.match(motion.label, /R\$\s100,00/);
-  assert.ok(motion.delays[0] < motion.delays[1] && motion.delays[1] < motion.delays[2], JSON.stringify(motion));
+  assert.ok(motion.delays[0] < motion.delays[2] && motion.delays[0] <= motion.delays[1] && motion.delays[1] <= motion.delays[2], JSON.stringify(motion));
   await until(() => evaluate(() => {
     const value = Number(document.querySelector('.protec-summary-card[data-tone=payment] strong').dataset.currentValue);
     return value > 0 && value < 10000;

@@ -57,6 +57,9 @@ const overviewIcons = {
  plus:'<path d="M12 5v14M5 12h14"/>',
  company:'<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 8h1m4 0h1m-6 4h1m4 0h1m-4 8v-4h2v4"/>',
  shield:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+ equipment:'<path d="M9 5h6m-4-2h2v3m-5 5a4 4 0 0 1 8 0v8H8zM15 7l3 2v4"/>',
+ clients:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0m2-15a3 3 0 0 1 0 6m1 3a6 6 0 0 1 3 6"/>',
+ alert:'<path d="M12 3 2 20h20L12 3zm0 6v5m0 3h.01"/>',
  chevron:'<path d="m9 6 6 6-6 6"/>'
 };
 const overviewIcon=name=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${overviewIcons[name]}</svg>`;
@@ -95,6 +98,14 @@ function adminHome(host){
  const paused=list.filter(s=>isPaused(s)&&!completed(s));
  const active=list.filter(s=>!completed(s)&&!isPaused(s));
  const totals=summarizeFinance(list);
+ const today=new Date(),month=localDay(today).slice(0,7),limit=localDay(new Date(today.getFullYear(),today.getMonth()+2,1)).slice(0,7);
+ const equipment=(db.equipmentRegistry?.equipment||[]).filter(item=>!item.archivedAt).length;
+ const monthly=list.filter(order=>String(order.date||order.createdAt||'').slice(0,7)===month).length;
+ const clients=(db.clients||[]).filter(client=>client.active!==false&&!client.archivedAt).length;
+ const scheduled=list.filter(order=>/^\d{4}-(0[1-9]|1[0-2])$/.test(order.nextMaintenanceMonth||'')&&order.nextMaintenanceMonth<=limit).length;
+ const lowStock=(db.inventory||[]).filter(item=>item?.id&&item.minQty!=null&&Number(item.qty)<=Number(item.minQty)).length;
+ const alerts=review.length+scheduled+lowStock+(window.adminOffline?.conflicts?1:0);
+ const previewMetrics=[['equipment','Extintores ativos',equipment,'extinguishers'],['review','Serviços no mês',monthly,'services'],['clients','Clientes',clients,'clients'],['alert','Alertas',alerts,'alerts']];
  const newest=(a,b)=>String(b.date||'').localeCompare(String(a.date||''));
  const featured=[...review.sort(newest),...active.sort(newest),...paused.sort(newest)].slice(0,3);
  const recent=list.slice().sort(newest).slice(0,4);
@@ -103,6 +114,8 @@ function adminHome(host){
  const shortcuts=[['workshop','money','Pó, preços e envios','Estoque e aceite da equipe'],['alerts','review','Alertas da operação','Ver pendências'],['reports','orders','Relatórios','Conferir resultados']];
  host.innerHTML=`<div class="ops-admin-home protec-overview">
   <header class="ops-hero"><div><h1>Olá, equipe!</h1><p>Gestão de serviços e extintores em um só lugar.</p></div><button class="btn" type="button" id="opsNewService">${overviewIcon('plus')} Nova ordem</button></header>
+  <div class="material-overview-metrics" aria-label="Resumo da empresa">${previewMetrics.map(([icon,label,value,page])=>`<button type="button" class="material-overview-card" data-ops-nav="${page}" aria-label="${esc(label+': '+summaryNumber.format(value))}"><span class="material-overview-icon" data-kind="${icon}">${overviewIcon(icon)}</span><span class="material-overview-label">${esc(label)}<strong>${summaryNumber.format(value)}</strong></span></button>`).join('')}</div>
+  <h2 class="material-operation-title">Operação e recebimentos</h2>
   <div class="protec-overview-metrics" aria-label="Resumo da operação">
    ${summaryCard('review','Aguardando revisão',review.length,'services')}
    ${summaryCard('work','Em atendimento',active.length,'services')}
