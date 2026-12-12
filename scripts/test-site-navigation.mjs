@@ -83,6 +83,27 @@ try {
   await send('Page.navigate', { url });
   await until(() => evaluate(() => document.readyState === 'complete' && Boolean(window.protecOfflineLoaded && window.openServiceDetails && window.protecClientView)), 'Módulos do site não iniciaram');
 
+  const roles = await evaluate(async () => {
+    const original = { modal: window.openModal, save: window.save, render: window.renderPage, toast: window.toast, employees: db.employees, sellers: db.sellers };
+    try {
+      let markup, submit;
+      window.openModal = (_title, body, callback) => { markup = body; submit = callback; };
+      window.save = async () => true; window.renderPage = () => {}; window.toast = () => {};
+      db.employees = []; db.sellers = [];
+      window.openEmployee();
+      const data = new FormData(); data.set('name', 'Teste Vendedor'); data.set('role', 'Vendedor');
+      await submit(data);
+      return { markup, sellers: db.sellers.length, employees: db.employees.length };
+    } finally {
+      window.openModal = original.modal; window.save = original.save; window.renderPage = original.render; window.toast = original.toast;
+      db.employees = original.employees; db.sellers = original.sellers;
+    }
+  });
+  assert.match(roles.markup, /<select name="role"/);
+  assert.match(roles.markup, /Técnico de manutenção/);
+  assert.match(roles.markup, /Vendedor/);
+  assert.equal(roles.sellers, 1); assert.equal(roles.employees, 0);
+
   if (await evaluate(() => window.PROTEC_FEATURES?.customerArea !== false)) {
   await evaluate(() => {
     const prior = window.apiCall;

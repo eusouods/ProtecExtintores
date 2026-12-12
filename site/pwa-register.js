@@ -132,35 +132,36 @@
   window.openEmployee = function() {
     const form = `<div class="form-grid">
       ${field('Nome completo', 'name', {required:true})}
-      ${field('Função', 'role', {required:true, placeholder:'Ex.: Técnico de manutenção'})}
+      ${field('Função', 'role', {required:true, options:[{value:'Técnico de manutenção',label:'Técnico de manutenção'},{value:'Vendedor',label:'Vendedor'}]})}
       ${field('Telefone / WhatsApp', 'phone', {type:'tel'})}
       ${field('E-mail', 'email', {type:'email'})}
     </div>
-    <p class="helper">Depois do cadastro, crie o usuário e a senha em <b>Acessos funcionários</b> para liberar o login do membro da equipe.</p>`;
+    <p class="helper">O vendedor será cadastrado na lista de vendedores; o técnico, na lista de funcionários. Depois, crie o usuário e a senha em <b>Acessos da equipe</b>.</p>`;
 
     openModal('Cadastrar funcionário', form, async data => {
       const name = val(data, 'name');
       const role = val(data, 'role');
-      if (!name || !role) {
+      if (!name || !['Técnico de manutenção', 'Vendedor'].includes(role)) {
         toast('Informe o nome e a função do funcionário.');
         return false;
       }
       const normalized = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
-      if ((db.employees || []).some(item => String(item.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR') === normalized)) {
-        toast('Já existe um funcionário cadastrado com esse nome.');
+      const collection = role === 'Vendedor' ? 'sellers' : 'employees';
+      if ((db[collection] || []).some(item => String(item.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR') === normalized)) {
+        toast('Já existe um cadastro com esse nome nesta função.');
         return false;
       }
 
       const employee = {id:id(), name, role, phone:val(data, 'phone'), email:val(data, 'email')};
-      db.employees = db.employees || [];
-      db.employees.push(employee);
+      db[collection] = db[collection] || [];
+      db[collection].push(employee);
       if (!await save()) {
-        db.employees = db.employees.filter(item => item.id !== employee.id);
+        db[collection] = db[collection].filter(item => item.id !== employee.id);
         saveLocal();
         return false;
       }
       renderPage('employees');
-      toast('Funcionário cadastrado. Agora crie o acesso dele em Acessos funcionários.');
+      toast(role === 'Vendedor' ? 'Vendedor cadastrado. Crie o acesso de vendedor em Acessos da equipe.' : 'Técnico cadastrado. Crie o acesso de funcionário em Acessos da equipe.');
     });
   };
 })();
