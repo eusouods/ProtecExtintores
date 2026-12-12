@@ -1,5 +1,5 @@
 {
-  "version": 82,
+  "version": 83,
   "assets": [
     "app-features.js",
     "brand-migration.js",
@@ -24,6 +24,7 @@
     "inventory.css",
     "manifest-dark.webmanifest",
     "manifest.webmanifest",
+    "material-refresh.css",
     "menu-motion.js",
     "mobile-panels.css",
     "offline-rules.mjs",
@@ -62,6 +63,7 @@
     "interface.css?v=protec-interface-82",
     "inventory-ui.mjs?v=protec-interface-82",
     "inventory.css?v=protec-interface-82",
+    "material-refresh.css?v=protec-interface-82",
     "menu-motion.js?v=protec-interface-82",
     "mobile-panels.css?v=protec-interface-82",
     "offline-rules.mjs?v=protec-interface-82",
