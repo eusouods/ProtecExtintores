@@ -112,6 +112,19 @@ function adminHome(host){
  const scheduled=list.filter(order=>/^\d{4}-(0[1-9]|1[0-2])$/.test(order.nextMaintenanceMonth||'')&&order.nextMaintenanceMonth<=limit).length;
  const lowStock=(db.inventory||[]).filter(item=>item?.id&&item.minQty!=null&&Number(item.qty)<=Number(item.minQty)).length;
  const alerts=review.length+scheduled+lowStock+(window.adminOffline?.conflicts?1:0);
+ const schedules=list.filter(order=>/^\d{4}-(0[1-9]|1[0-2])$/.test(order.nextMaintenanceMonth||''));
+ const expired=schedules.filter(order=>order.nextMaintenanceMonth<month).length;
+ const upcoming=schedules.filter(order=>order.nextMaintenanceMonth>=month&&order.nextMaintenanceMonth<=limit).length;
+ const alertRows=[
+  [expired,'Manutenção(ões) vencida(s)','danger'],
+  [upcoming,'Manutenção(ões) nos próximos meses','warning'],
+  [review.length,'Serviço(s) aguardando revisão','info'],
+  [lowStock,'Item(ns) com estoque baixo','warning'],
+  [window.adminOffline?.conflicts?1:0,'Sincronização precisa de revisão','danger']
+ ].filter(([count])=>count>0);
+ const dueOrders=schedules.map(order=>({month:order.nextMaintenanceMonth,label:order.clientName||order.code||'Serviço',detail:order.code||'Manutenção',id:order.id}));
+ const dueEquipment=(db.equipmentRegistry?.equipment||[]).filter(item=>!item.archivedAt&&/^\d{4}-(0[1-9]|1[0-2])$/.test(item.nextMonth||'')).map(item=>({month:item.nextMonth,label:item.type||'Extintor',detail:(db.clients||[]).find(client=>client.id===item.clientId)?.name||'Equipamento cadastrado'}));
+ const dueItems=[...dueOrders,...dueEquipment].sort((a,b)=>a.month.localeCompare(b.month)).slice(0,4);
  const previewMetrics=[['equipment','Extintores ativos',equipment,'extinguishers'],['review','Serviços no mês',monthly,'services'],['clients','Clientes',clients,'clients'],['alert','Alertas',alerts,'alerts']];
  const newest=(a,b)=>String(b.date||'').localeCompare(String(a.date||''));
  const featured=[...review.sort(newest),...active.sort(newest),...paused.sort(newest)].slice(0,3);
@@ -123,6 +136,8 @@ function adminHome(host){
   <header class="ops-hero"><div><h1>Olá, equipe!</h1><p>Gestão de serviços e extintores em um só lugar.</p></div><button class="btn" type="button" id="opsNewService">${overviewIcon('plus')} Nova ordem</button></header>
   <div class="material-overview-metrics" aria-label="Resumo da empresa">${previewMetrics.map(([icon,label,value,page])=>`<button type="button" class="material-overview-card" data-ops-nav="${page}" aria-label="${esc(label+': '+summaryNumber.format(value))}"><span class="material-overview-icon" data-kind="${icon}">${overviewIcon(icon)}</span><span class="material-overview-label">${esc(label)}<strong>${summaryNumber.format(value)}</strong></span></button>`).join('')}</div>
   <section class="material-recent-panel" aria-labelledby="material-recent-title"><header><h2 id="material-recent-title">Serviços recentes</h2>${overviewLink('Ver todos','services')}</header>${recentServices(recent)}</section>
+  <div class="material-alerts-grid"><section class="material-recent-panel material-alerts-panel" aria-labelledby="material-alerts-title"><header><h2 id="material-alerts-title">Alertas e pendências</h2>${overviewLink('Ver todos','alerts')}</header>${alertRows.length?alertRows.map(([count,label,tone])=>`<button type="button" class="material-alert-row" data-tone="${tone}" data-ops-nav="alerts">${overviewIcon('alert')}<span>${esc(count+' '+label)}</span><span aria-hidden="true">›</span></button>`).join(''):'<p class="material-recent-empty">Nenhuma pendência encontrada.</p>'}</section>
+  <section class="material-recent-panel material-due-panel" aria-labelledby="material-due-title"><header><h2 id="material-due-title">Próximos vencimentos</h2>${overviewLink('Ver todos','next-maintenance')}</header>${dueItems.length?dueItems.map(item=>`<button type="button" class="material-due-row" ${item.id?`data-ops-order="${esc(item.id)}"`:'data-ops-nav="clients"'}><span><b>${esc(item.label)}</b><small>${esc(item.detail)}</small></span><span class="material-due-date" data-expired="${item.month<month}">${esc(item.month.slice(5)+'/'+item.month.slice(0,4))}</span></button>`).join(''):'<p class="material-recent-empty">Nenhum vencimento cadastrado.</p>'}</section></div>
   <h2 class="material-operation-title">Operação e recebimentos</h2>
   <div class="protec-overview-metrics" aria-label="Resumo da operação">
    ${summaryCard('review','Aguardando revisão',review.length,'services')}
