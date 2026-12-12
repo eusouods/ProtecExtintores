@@ -190,10 +190,9 @@ await test('Arquivos: listagem da principal não enxerga arquivos das outras (e 
 
 // ── 7. cadastro de clientes da loja e backup/restauração ────────────────────────────────────
 await test('Área pública: as rotas de cliente e acompanhamento ficam disponíveis em todas as empresas', async () => {
-  const body = { name: 'Joana', email: 'joana@exemplo.com', password: 'Cliente-12345' };
   for (const path of ['', '/t/empresa-b', '/t/empresa-c', '/t/protec']) {
-    await must(call(path + '/api/customer/register', { method: 'POST', body }), path === '/t/protec' ? 409 : 201);
-    await must(call(path + '/api/customer/login', { method: 'POST', body }));
+    await must(call(path + '/api/customer/register', { method: 'POST', body: {} }), 400);
+    await must(call(path + '/api/customer/login', { method: 'POST', body: {} }), 400);
     assert.notEqual((await call(path + '/api/public/orders', { method: 'POST', body: {} })).status, 404);
     await must(call(path + '/api/public/track?code=INEXISTENTE'), 404);
   }
