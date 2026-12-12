@@ -9,6 +9,38 @@
   let savedMode = null;
   try { savedMode = validMode(localStorage.getItem(key)); } catch {}
   let mode = savedMode ?? defaultMode();
+  let themeTransitionRunning = false;
+
+  function setMode(nextMode) {
+    mode = nextMode;
+    savedMode = mode;
+    try { localStorage.setItem(key, savedMode); } catch {}
+    apply();
+  }
+
+  function toggleFrom(button) {
+    if (themeTransitionRunning) return;
+    const nextMode = mode === 'dark' ? 'light' : 'dark';
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!document.startViewTransition || reduce || !button?.getBoundingClientRect) return setMode(nextMode);
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    const root = document.documentElement;
+    root.style.setProperty('--theme-reveal-x', x + 'px');
+    root.style.setProperty('--theme-reveal-y', y + 'px');
+    root.style.setProperty('--theme-reveal-radius', radius + 'px');
+    root.classList.add(nextMode === 'light' ? 'theme-reveal-expanding' : 'theme-reveal-contracting');
+    themeTransitionRunning = true;
+    button.setAttribute('aria-busy', 'true');
+    const transition = document.startViewTransition(() => setMode(nextMode));
+    transition.finished.finally(() => {
+      themeTransitionRunning = false;
+      button.removeAttribute('aria-busy');
+      root.classList.remove('theme-reveal-expanding', 'theme-reveal-contracting');
+      root.style.removeProperty('--theme-reveal-x'); root.style.removeProperty('--theme-reveal-y'); root.style.removeProperty('--theme-reveal-radius');
+    });
+  }
 
   function host() {
     const selectors = [
@@ -64,12 +96,7 @@
       button = document.createElement('button');
       button.type = 'button';
       button.className = 'theme-toggle';
-      button.addEventListener('click', () => {
-        mode = mode === 'dark' ? 'light' : 'dark';
-        savedMode = mode;
-        try { localStorage.setItem(key, savedMode); } catch {}
-        apply();
-      });
+      button.addEventListener('click', () => toggleFrom(button));
       parent.append(button);
     }
     apply();
