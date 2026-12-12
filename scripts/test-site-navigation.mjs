@@ -178,7 +178,7 @@ try {
   await evaluate(() => { const status = document.querySelector('[name=status]'); status.value='Cancelado'; status.dispatchEvent(new Event('change', { bubbles:true })); });
   assert.equal(await evaluate(() => document.querySelector('[data-report-results] [data-alert-kind=order]').dataset.alertKey), 's3');
 
-  await click('#adminTabbar [data-go=finance]');
+  await evaluate(() => go('finance'));
   await until(() => show('.record-finance-layout'), 'Recebimentos não carregou');
   await click('[data-mobile-receipt="s1"]');
   assert.equal(await evaluate(() => document.querySelector('.ops-order-detail').dataset.opsDetail), 's1');

@@ -151,7 +151,8 @@
   const gmap = Object.fromEntries(G.map(g => [g.id, g])), byPage = {};
   G.forEach(g => g.pages.forEach(([p]) => { byPage[p] = g; }));
   const PRIMARY = [['overview','grid','Visão geral','Painel'],['services','wrench','Serviços'],['finance','wallet','Recebimentos'],['settings','gear','Configurações','Ajustes']];
-  const MORE = ['extinguishers','clients','stock','insights','team','history','shop','after','data','logout'];
+  const MOBILE_PRIMARY = [['overview','grid','Visão geral','Início'],['services','wrench','Serviços'],['clients','users','Clientes']];
+  const MORE = ['extinguishers','clients','stock','insights','team','history','shop','after','data','settings','logout'];
   const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
   const norm = v => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -191,7 +192,7 @@
     if (!document.getElementById('adminTabbar')) {
       const bar = document.createElement('nav');
       bar.id = 'adminTabbar'; bar.setAttribute('aria-label', 'Navegação principal');
-      bar.innerHTML = '<span class="admin-tab-pill" aria-hidden="true"></span>' + PRIMARY.map(item=>entry(item,true)).join('') + moreButton('admin-tab');
+      bar.innerHTML = '<span class="admin-tab-pill" aria-hidden="true"></span>' + MOBILE_PRIMARY.map(item=>entry(item,true)).join('') + moreButton('admin-tab');
       document.body.appendChild(bar);
       const sheet = document.createElement('dialog');
       sheet.id = 'adminMore'; sheet.hidden = true; sheet.setAttribute('aria-labelledby', 'adminMobileMoreTitle');
@@ -346,8 +347,8 @@
         b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
       });
       const destination = ['next-maintenance','service-clients'].includes(cur)?'services':cur;
-      const mainDestination=PRIMARY.some(([id])=>id===destination);
       document.querySelectorAll('#adminNav button,#adminTabbar button').forEach(button=>{
+        const mainDestination=(button.closest('#adminTabbar') ? MOBILE_PRIMARY : PRIMARY).some(([id])=>id===destination);
         const active=button.dataset.adminDestination===destination||(!mainDestination&&button.hasAttribute('data-nav-more'));
         button.classList.toggle('active',active);
         if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
