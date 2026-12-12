@@ -56,4 +56,4 @@ window.PROTEC_EMPRESA = {
 
 // Recursos por empresa. O sistema é só para administrador, funcionário e vendedor: sem loja,
 // sem área de cliente e sem pedidos públicos (a API também recusa essas rotas).
-window.PROTEC_FEATURES = { customerArea: true };
+window.PROTEC_FEATURES = { customerArea: false };

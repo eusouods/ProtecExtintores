@@ -44,7 +44,7 @@ const PRAGMA_PATTERN = /\bPRAGMA\s+([A-Za-z_]+)\s*(?:\(\s*"?([A-Za-z_][A-Za-z0-9
 
 // Recursos por empresa. A área pública fica ativa por padrão, em sintonia com o site estático.
 // Uma empresa poderá receber regras próprias nesta função quando houver planos com recursos distintos.
-export const featuresFor = () => ({ customerArea: true });
+export const featuresFor = () => ({ customerArea: false });
 const CUSTOMER_PATHS = [/^\/api\/customer(\/|$)/, /^\/api\/public\/(orders|reviews|track)\/?$/];
 export function featureBlocks(company, pathname) {
   return !featuresFor(company).customerArea && CUSTOMER_PATHS.some(pattern => pattern.test(pathname));
