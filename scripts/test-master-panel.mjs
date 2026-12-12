@@ -80,7 +80,7 @@ await test('Criar: pelo painel, com validações, e a empresa nova já entra e a
   const r = await must(call('/api/master/companies', { bearer: token }));
   assert.deepEqual(counts(r.summary), { total: 2, active: 2, suspended: 0, failed: 0 });
   const sul = r.companies.find(c => c.slug === 'extintores-sul');
-  assert.deepEqual([sul.is_principal, sul.stats.clients, sul.stats.services], [false, 0, 0]);
+  assert.deepEqual([sul.is_principal, sul.stats.clients, sul.stats.services, sul.stats.adminUsername], [false, 0, 0, 'dono-sul']);
 });
 await test('Nomes estranhos voltam como texto puro na API (a página os mostra com textContent)', async () => {
   const name = '<img src=x onerror=alert(1)>';
@@ -132,6 +132,15 @@ await test('Senha do administrador: troca, derruba sessões antigas e vale só p
   await must(call('/t/extintores-sul/api/login', { method: 'POST', body: { username: 'dono-sul', password: 'Nova-Senha-123' } }));
   await must(call('/api/admin/state', { bearer: principalBefore }), 200);
   await must(call('/api/login', { method: 'POST', body: { username: 'admin', password: 'Nova-Senha-123' } }), 401);
+});
+await test('Credenciais: senha temporária é devolvida uma vez e usuário pode ser alterado', async () => {
+  const created = await must(call('/api/master/companies', { method: 'POST', bearer: token, body: { name: 'Extintores Credencial', slug: 'extintores-credencial', adminUser: 'dono-credencial' } }), 201);
+  assert.equal(created.credentials.username, 'dono-credencial'); assert.match(created.credentials.password, /^Px-[0-9a-f]{24}$/);
+  const reset = await must(call('/api/master/companies/extintores-credencial/admin', { method: 'POST', bearer: token, body: { generate: true } }));
+  assert.match(reset.temporaryPassword, /^Px-[0-9a-f]{24}$/);
+  await must(call('/api/master/companies/extintores-credencial/admin', { method: 'PATCH', bearer: token, body: { username: 'novo-dono' } }));
+  await must(call('/t/extintores-credencial/api/login', { method: 'POST', body: { username: 'novo-dono', password: reset.temporaryPassword } }));
+  await must(call('/t/extintores-credencial/api/login', { method: 'POST', body: { username: 'dono-credencial', password: reset.temporaryPassword } }), 401);
 });
 await test('Sessão do painel: expira, é encerrada no logout e fica fora do banco das empresas', async () => {
   const fresh = await login();

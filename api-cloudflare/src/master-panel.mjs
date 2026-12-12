@@ -134,6 +134,16 @@ const SCRIPT = `
     catch { dialog({ title: 'Copie o texto', fields: [{ name: 'text', label: 'Texto', value: text }], submit: 'Fechar', onSubmit: async () => {} }); }
   }
 
+  function showCredentials(company, username, password) {
+    const message = 'Acesso ao painel ' + company.name + '\\nLink: ' + siteLink(company) + '\\nUsuário: ' + username + '\\nSenha temporária: ' + password + '\\nTroque a senha após o primeiro acesso.';
+    copy(message, 'Credenciais copiadas');
+    dialog({ title: 'Credenciais para repassar', intro: 'A senha aparece somente agora e já foi copiada.', fields: [
+      { name: 'link', label: 'Link do painel', value: siteLink(company), required: false },
+      { name: 'username', label: 'Usuário', value: username, required: false },
+      { name: 'password', label: 'Senha temporária', value: password, required: false }
+    ], submit: 'Fechar', onSubmit: async () => {} });
+  }
+
   // ---------- Planos ----------
   async function showPlans() {
     const { plans } = await api('/plans');
@@ -219,13 +229,14 @@ const SCRIPT = `
       h('a', { class: 'btn', href: siteLink(c), target: '_blank', rel: 'noopener noreferrer' }, 'Abrir site'),
       !c.is_principal && (c.status === 'active' || c.status === 'suspended') && h('button', { onclick: () => showBilling(c).catch(e => toast(e.message)) }, 'Cobrança'),
       h('button', { onclick: () => dialog({ title: 'Renomear empresa', intro: 'Muda só o nome que aparece aqui na gestão. O nome e o logo dentro do painel da empresa são configurados pelo dono dela.', fields: [{ name: 'name', label: 'Nome da empresa', value: c.name, minlength: 2, maxlength: 80 }], submit: 'Salvar', onSubmit: async v => { await api('/companies/' + c.slug, { method: 'PATCH', body: { name: v.name } }); await load(); toast('Nome atualizado'); } }) }, 'Renomear'),
-      (c.status === 'active' || c.status === 'suspended') && h('button', { onclick: () => dialog({ title: 'Nova senha do administrador', intro: 'Define a senha de ' + c.name + '. Quem estiver logado como administrador será desconectado.', fields: [{ name: 'password', label: 'Nova senha (mínimo 8 caracteres)', type: 'password', minlength: 8, maxlength: 200 }], submit: 'Trocar senha', onSubmit: async v => { await api('/companies/' + c.slug + '/admin', { method: 'POST', body: { password: v.password } }); toast('Senha trocada'); } }) }, 'Senha do admin')
+      (c.status === 'active' || c.status === 'suspended') && h('button', { onclick: () => dialog({ title: 'Alterar usuário do administrador', intro: 'O administrador atual será desconectado.', fields: [{ name: 'username', label: 'Usuário', value: stats?.adminUsername || '', minlength: 3, maxlength: 40, pattern: '[A-Za-z0-9._-]{3,40}' }], submit: 'Salvar usuário', onSubmit: async v => { await api('/companies/' + c.slug + '/admin', { method: 'PATCH', body: v }); await load(); toast('Usuário alterado'); } }) }, 'Alterar usuário'),
+      (c.status === 'active' || c.status === 'suspended') && h('button', { onclick: () => dialog({ title: 'Gerar nova senha?', intro: 'A senha atual deixa de valer e a nova aparece uma única vez.', submit: 'Gerar senha', danger: true, onSubmit: async () => { const r = await api('/companies/' + c.slug + '/admin', { method: 'POST', body: { generate: true } }); showCredentials(c, r.username, r.temporaryPassword); } }) }, 'Gerar nova senha')
     ];
     if (!c.is_principal && c.status === 'active') actions.push(h('button', { class: 'danger', onclick: () => dialog({ title: 'Bloquear ' + c.name + '?', intro: 'Ninguém dessa empresa (administrador, funcionários e clientes da loja) conseguirá entrar até você reativar. Os dados são mantidos e o backup diário continua.', submit: 'Bloquear', danger: true, onSubmit: async () => { await api('/companies/' + c.slug, { method: 'PATCH', body: { status: 'suspended' } }); await load(); toast('Empresa bloqueada'); } }) }, 'Bloquear'));
     if (!c.is_principal && c.status === 'suspended') actions.push(h('button', { class: 'primary', onclick: async event => { event.target.disabled = true; try { await api('/companies/' + c.slug, { method: 'PATCH', body: { status: 'active' } }); await load(); toast('Empresa reativada'); } catch (e) { toast(e.message); event.target.disabled = false; } } }, 'Reativar'));
     return h('section', { class: 'company' },
       h('div', { class: 'top' }, h('div', {}, h('h2', {}, c.name), h('div', { class: 'muted' }, c.is_principal ? 'Empresa principal · ' + c.slug : c.slug)), h('span', { class: 'badge ' + (c.status === 'active' || c.status === 'suspended' ? c.status : 'other') }, statusText[c.status] || c.status)),
-      h('div', { class: 'meta' }, h('span', {}, 'Criada em ' + day(c.created_at)), stats ? [h('span', {}, 'Clientes: ' + stats.clients), h('span', {}, 'Serviços: ' + stats.services), h('span', {}, 'Funcionários: ' + stats.employees), h('span', {}, 'Última alteração: ' + when(stats.updatedAt))] : h('span', {}, 'Sem dados ainda')),
+      h('div', { class: 'meta' }, h('span', {}, 'Criada em ' + day(c.created_at)), stats ? [h('span', {}, 'Admin: ' + (stats.adminUsername || 'não definido')), h('span', {}, 'Clientes: ' + stats.clients), h('span', {}, 'Serviços: ' + stats.services), h('span', {}, 'Funcionários: ' + stats.employees), h('span', {}, 'Última alteração: ' + when(stats.updatedAt))] : h('span', {}, 'Sem dados ainda')),
       billingLine(c),
       h('div', { class: 'actions' }, actions.filter(Boolean)));
   }
@@ -245,8 +256,8 @@ const SCRIPT = `
         { name: 'name', label: 'Nome da empresa', minlength: 2, maxlength: 80 },
         { name: 'slug', label: 'Endereço curto', minlength: 2, maxlength: 30, pattern: '[a-z0-9][a-z0-9\\\\-]{0,28}[a-z0-9]', hint: 'Letras minúsculas, números e hífen. Vira parte do link e não muda depois.' },
         { name: 'adminUser', label: 'Usuário do administrador', value: 'admin', minlength: 3, maxlength: 40 },
-        { name: 'adminPassword', label: 'Senha do administrador', type: 'password', minlength: 8, maxlength: 200, hint: 'Mínimo de 8 caracteres.' }
-      ], submit: 'Criar empresa', onSubmit: async v => { await api('/companies', { method: 'POST', body: v }); await load(); toast('Empresa criada'); } }) }, 'Nova empresa')),
+        { name: 'adminPassword', label: 'Senha inicial (opcional)', type: 'password', required: false, minlength: 8, maxlength: 200, hint: 'Deixe vazio para gerar uma senha forte.' }
+      ], submit: 'Criar empresa', onSubmit: async v => { const r = await api('/companies', { method: 'POST', body: v }); await load(); showCredentials({ ...r.company, is_principal: false }, r.credentials.username, r.credentials.password); } }) }, 'Nova empresa')),
       ...data.companies.map(c => companyCard(c))
     );
   }

@@ -52,7 +52,8 @@ async function statsOf(env, company) {
     const row = await tenant.DB.prepare('SELECT data,updated_at FROM app_state WHERE id=1').first();
     if (!row) return null;
     const state = JSON.parse(row.data);
-    return { clients: count(state.clients), services: count(state.services), employees: count(state.employees), updatedAt: row.updated_at };
+    const admin = await tenant.DB.prepare('SELECT username FROM admin_auth WHERE id=1').first();
+    return { clients: count(state.clients), services: count(state.services), employees: count(state.employees), updatedAt: row.updated_at, adminUsername: admin?.username || '' };
   } catch (error) { console.error('Estatísticas indisponíveis para', company.slug, error); return null; }
 }
 
@@ -70,7 +71,9 @@ const validSlug = slug => /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])$/.test(slug) && 
 async function createCompany(request, env, deps) {
   const data = await request.json().catch(() => ({}));
   const name = String(data.name || '').trim(), slug = String(data.slug || '').trim().toLowerCase();
-  const adminUser = String(data.adminUser || 'admin').trim(), adminPassword = String(data.adminPassword || '');
+  const adminUser = String(data.adminUser || 'admin').trim();
+  const generatedPassword = !String(data.adminPassword || '');
+  const adminPassword = generatedPassword ? 'Px-' + deps.randomHex(12) : String(data.adminPassword);
   if (!validName(name)) return reply({ error: 'Informe o nome da empresa (2 a 80 letras).' }, 400);
   if (!validSlug(slug)) return reply({ error: 'Endereço inválido. Use 2 a 30 letras minúsculas, números ou hífen.' }, 400);
   if (!/^[A-Za-z0-9._-]{3,40}$/.test(adminUser)) return reply({ error: 'Usuário do administrador inválido (3 a 40 caracteres, sem espaços).' }, 400);
@@ -101,7 +104,7 @@ async function createCompany(request, env, deps) {
     return reply({ error: 'Não foi possível concluir a criação da empresa. Ela ficou marcada como "failed" e não está acessível.' }, 500);
   }
   const apiBase = String(env.PUBLIC_API_URL || '').replace(/\/$/, '') + '/t/' + slug;
-  return reply({ ok: true, company: { id, slug, name, status: 'active' }, apiBase, siteParam: '?empresa=' + slug }, 201);
+  return reply({ ok: true, company: { id, slug, name, status: 'active' }, apiBase, siteParam: '?empresa=' + slug, credentials: { username: adminUser, password: adminPassword, temporary: generatedPassword } }, 201);
 }
 
 async function updateCompany(request, env, slug) {
@@ -135,7 +138,8 @@ async function resetAdminPassword(request, env, deps, slug) {
   if (!company) return reply({ error: 'Empresa não encontrada.' }, 404);
   if (company.status !== 'active' && company.status !== 'suspended') return reply({ error: 'Esta empresa não está pronta.' }, 409);
   const data = await request.json().catch(() => ({}));
-  const password = String(data.password || '');
+  const generatedPassword = Boolean(data.generate) && !String(data.password || '');
+  const password = generatedPassword ? 'Px-' + deps.randomHex(12) : String(data.password || '');
   if (password.length < 8 || password.length > 200) return reply({ error: 'A senha precisa ter de 8 a 200 caracteres.' }, 400);
   const tenant = buildTenantEnv(env, company.id === BASE_COMPANY_ID ? { ...baseCompany(env), name: company.name } : company);
   const admin = await tenant.DB.prepare('SELECT username FROM admin_auth WHERE id=1').first();
@@ -143,7 +147,24 @@ async function resetAdminPassword(request, env, deps, slug) {
   const salt = deps.randomHex(16), hash = await deps.passHash(password, salt);
   await tenant.DB.prepare('UPDATE admin_auth SET salt=?,hash=?,iterations=? WHERE id=1').bind(salt, hash, deps.iterations).run();
   await tenant.DB.prepare("DELETE FROM sessions WHERE role='admin'").run();
-  return reply({ ok: true, username: admin.username });
+  return reply({ ok: true, username: admin.username, ...(generatedPassword ? { temporaryPassword: password } : {}) });
+}
+
+async function updateAdminUsername(request, env, deps, slug) {
+  await ensureCompanies(env);
+  const company = await env.DB.prepare('SELECT id,slug,name,status FROM companies WHERE slug=?').bind(slug).first();
+  if (!company) return reply({ error: 'Empresa não encontrada.' }, 404);
+  if (company.status !== 'active' && company.status !== 'suspended') return reply({ error: 'Esta empresa ainda não está pronta.' }, 409);
+  const username = String((await request.json().catch(() => ({}))).username || '').trim();
+  if (!/^[A-Za-z0-9._-]{3,40}$/.test(username)) return reply({ error: 'Usuário inválido (3 a 40 caracteres, sem espaços).' }, 400);
+  const tenant = buildTenantEnv(env, company.id === BASE_COMPANY_ID ? { ...baseCompany(env), name: company.name } : company);
+  const admin = await tenant.DB.prepare('SELECT username FROM admin_auth WHERE id=1').first();
+  if (!admin) return reply({ error: 'Esta empresa ainda não tem administrador.' }, 409);
+  await tenant.DB.prepare('UPDATE admin_auth SET username=? WHERE id=1').bind(username).run();
+  const stateRow = await tenant.DB.prepare('SELECT data FROM app_state WHERE id=1').first();
+  if (stateRow) { const state = JSON.parse(stateRow.data); state.settings = { ...state.settings, username }; await tenant.DB.prepare('UPDATE app_state SET data=?,updated_at=? WHERE id=1').bind(JSON.stringify(state), new Date().toISOString()).run(); }
+  await tenant.DB.prepare("DELETE FROM sessions WHERE role='admin'").run();
+  return reply({ ok: true, username });
 }
 
 export async function handleMaster(request, env, deps) {
@@ -192,7 +213,11 @@ async function dispatch(request, env, deps, method, seg, { slugOk, idOk }) {
     if (!second) { if (method === 'GET') return reply(await overview(env)); if (method === 'POST') return createCompany(request, env, deps); return wrongMethod(); }
     if (!slugOk(second)) return notFound();
     if (!third) return method === 'PATCH' ? updateCompany(request, env, second) : wrongMethod();
-    if (third === 'admin') return method === 'POST' ? resetAdminPassword(request, env, deps, second) : wrongMethod();
+    if (third === 'admin') {
+      if (method === 'POST') return resetAdminPassword(request, env, deps, second);
+      if (method === 'PATCH') return updateAdminUsername(request, env, deps, second);
+      return wrongMethod();
+    }
     if (third === 'billing') {
       const company = await findCompany(env, second);
       if (!company) return reply({ error: 'Empresa não encontrada.' }, 404);
