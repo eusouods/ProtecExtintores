@@ -79,6 +79,7 @@ async function prepare(quiet=false){
   })().catch(error=>{preparationIssue={token:localStorage.getItem(tokenKey),status:error.status||0,message:friendly(error)};renderAvailability();throw error;}).finally(()=>preparing=null);return preparing;
 }
 function renderAvailability(){
+ if(!vault.native()){document.getElementById('offlineAvailability')?.remove();return;}
  const team=['employee','seller'].includes(localStorage.getItem(roleKey)),root=team?document.querySelector('#employeePortal:not(.hidden) .employee-top'):document.querySelector('#dashboard:not(.hidden) .admin-top-right');
  const issue=team?preparationIssue?.token===localStorage.getItem(tokenKey)&&(!allowed()||preparationIssue.status===404):adminApiUnavailable;
  let control=document.getElementById('offlineAvailability');if(!root||!issue){control?.remove();return;}
@@ -269,7 +270,7 @@ let lastNativeTheme='';
 const syncNativeTheme=()=>{const mode=document.documentElement.dataset.theme==='dark'?'dark':'light';if(vault.native()&&mode!==lastNativeTheme){lastNativeTheme=mode;nativeCall('theme',{mode}).catch(()=>{});}};
 new MutationObserver(syncNativeTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});syncNativeTheme();
 const previousSettings=window.settings;
-window.settings=function(container){previousSettings.apply(this,arguments);if(!container||container.querySelector('[data-offline-policy]'))return;const card=document.createElement('section');card.className='panel config-card';card.dataset.offlinePolicy='';card.innerHTML='<h3>Trabalho sem internet</h3><p>As telas e os dados são preparados automaticamente após entrar. O acesso local continua até sair da conta. Alterações e vídeos aguardam envio neste aparelho. O servidor confere as permissões antes de aceitar cada envio.</p><p>Entrar, configurar credenciais, gerar um novo Pix e confirmar recebimentos precisam de internet.</p>';container.append(card)};
+window.settings=function(container){previousSettings.apply(this,arguments);if(!vault.native()||!container||container.querySelector('[data-offline-policy]'))return;const card=document.createElement('section');card.className='panel config-card';card.dataset.offlinePolicy='';card.innerHTML='<h3>Trabalho sem internet</h3><p>As telas e os dados são preparados automaticamente após entrar. O acesso local continua até sair da conta. Alterações e vídeos aguardam envio neste aparelho. O servidor confere as permissões antes de aceitar cada envio.</p><p>Entrar, configurar credenciais, gerar um novo Pix e confirmar recebimentos precisam de internet.</p>';container.append(card)};
 
 const previousServiceTable=window.serviceTable;
 window.serviceTable=function(list){const template=document.createElement('template');template.innerHTML=previousServiceTable.apply(this,arguments);template.content.querySelectorAll('tbody tr').forEach(row=>{const service=list.find(s=>row.innerHTML.includes(s.id));if(service?.pausedAt&&!service.closed&&!service.employeeCompletedAt){const tag=document.createElement('p');tag.className='offline-badge is-pending';tag.textContent='Pausado · '+(service.pauseReason || 'Sem motivo informado');row.querySelector('td:last-child')?.prepend(tag)}});return template.innerHTML};
@@ -635,7 +636,7 @@ async function prepareShell(account=''){
 // committed locally; only a server receipt means another device can see it.
 const adminAccount='admin:1',adminPrefix='op:admin:1:';
 let adminProfile=null,adminAuth='',adminBase=null,adminView=null,adminOps=[],adminResults={},adminBusy=false,adminSerial=Promise.resolve(),adminNeedsLogin=false,adminLastSync='',adminRefreshBusy=false;
-const adminReady=()=>Boolean(adminProfile&&adminBase&&adminView&&adminAuth&&adminAuth===localStorage.getItem(tokenKey)&&localStorage.getItem(roleKey)==='admin'&&!locked);
+const adminReady=()=>Boolean(vault.native()&&adminProfile&&adminBase&&adminView&&adminAuth&&adminAuth===localStorage.getItem(tokenKey)&&localStorage.getItem(roleKey)==='admin'&&!locked);
 const adminPending=()=>adminOps.filter(o=>!adminResults[o.id]?.ok&&!adminResults[o.id]?.discarded);
 function adminProject(baseState){
  let next=structuredClone(baseState);
@@ -663,6 +664,7 @@ async function adminHydrate(){
  return hydrateCache();
 }
 async function adminAccept(state,username,token){
+ if(!vault.native())return state;
  if(!token||token!==localStorage.getItem(tokenKey)||localStorage.getItem(roleKey)!=='admin')throw Error('A conta mudou durante a preparação offline.');
  if(!state?.settings||typeof state.settings!=='object'||!Array.isArray(state.services)||!Array.isArray(state.products))throw Error('A API não retornou os dados completos do painel.');
  const verified=await verifyAdminOfflineBackend(token);
@@ -690,6 +692,7 @@ async function verifyAdminOfflineBackend(token){
  })().finally(()=>adminCapabilityCheck=null);return adminCapabilityCheck;
 }
 async function initializeAdminOffline(){
+ if(!vault.native())return;
  if(localStorage.getItem(roleKey)!=='admin'||!localStorage.getItem(tokenKey))return;
  const saved=await vault.get('admin-profile'),auth=await vault.get('auth:'+adminAccount);
  if(!saved?.state||auth?.token!==localStorage.getItem(tokenKey)){
@@ -841,6 +844,7 @@ async function performAdminSync(){
 }
 const staffApi=window.apiCall;
 window.apiCall=async function(path,method='GET',data=null){
+ if(!vault.native())return staffApi(path,method,data);
  const admin=localStorage.getItem(roleKey)==='admin';
  const account=admin&&adminReady()?adminAccount:allowed()?active:null;
  const video=account&&method==='GET'&&path.startsWith('/media/service-media/'),cachedRead=account&&method==='GET'&&path==='/api/team/billing';
