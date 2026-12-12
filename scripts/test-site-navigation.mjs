@@ -37,9 +37,17 @@ try {
   const url = `http://127.0.0.1:${server.address().port}/index.html`;
   const chrome = process.env.PROTEC_TEST_CHROME || (process.platform === 'win32'
     ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : 'google-chrome');
-  browser = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
+  browser = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+  let browserError = '';
+  browser.stderr.on('data', chunk => { browserError = (browserError + chunk.toString()).slice(-4000); });
   await once(browser, 'spawn');
-  const port = await until(async () => (await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '')).split(/\r?\n/)[0], 'Chrome não abriu sua porta local');
+  let port = '';
+  for (let attempt = 0; attempt < 300 && !port; attempt++) {
+    port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '')).split(/\r?\n/)[0];
+    if (!port && browser.exitCode !== null) throw new Error('Chrome encerrou antes de iniciar: ' + browserError);
+    if (!port) await delay(100);
+  }
+  assert.ok(port, 'Chrome não abriu sua porta local em 30 segundos. ' + browserError);
   const targets = await fetch(`http://127.0.0.1:${port}/json/list`).then(result => result.json());
   socket = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl);
   await once(socket, 'open', { signal: AbortSignal.timeout(10000) });
