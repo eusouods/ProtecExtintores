@@ -296,7 +296,7 @@ async function registrationBackendProtocol(role,fallback=0,force=false){
   return Number(fallback)||0;
  };
  if(!force&&Number(fallback)>0){read().then(protocol=>{if(token===localStorage.getItem(tokenKey))registrationBackendCache={token,at:Date.now(),protocol};}).catch(()=>{});return Number(fallback);}
- const protocol=await Promise.race([read(),new Promise(resolve=>setTimeout(()=>resolve(Number(fallback)||0),4000))]);
+ const protocol=await Promise.race([read(),new Promise(resolve=>setTimeout(()=>resolve(Number(fallback)||0),16000))]);
  registrationBackendCache={token,at:Date.now(),protocol};return protocol;
 }
 
@@ -379,7 +379,7 @@ async function registration(role,initialDraft){
   await saves;const payload=collect();normalizeForSubmit(payload);
   const selectedContact=!['','__new__','__self__'].includes(payload.clientChoice)||Boolean(payload.sellerChoice);
   const requiredProtocol=Math.max(8,payload.complementaryServices.length?5:0,payload.soldExtinguishers.length?4:0,payload.hydrantHoses.length?3:0,!isAdmin&&selectedContact?6:0);
-  if(requiredProtocol&&backendProtocol<requiredProtocol){backendProtocol=await registrationBackendProtocol(role,backendProtocol,true);if(backendProtocol<requiredProtocol)throw Error('Suas escolhas estão salvas no rascunho. Atualize a API do sistema para confirmar esta ordem com os adicionais selecionados. Depois, tente salvar novamente.');}
+  if(requiredProtocol&&backendProtocol<requiredProtocol){backendProtocol=await registrationBackendProtocol(role,backendProtocol,true);if(backendProtocol<requiredProtocol)throw Error('Não foi possível confirmar a compatibilidade da API. Suas escolhas continuam salvas no rascunho. Confira a conexão e tente novamente.');}
 
   if(isAdmin){
    const next=structuredClone(db),created=applyOperation(next,{role:'admin',id:'admin-account',username:actorName,name:actorName},{id:crypto.randomUUID(),serviceId:draft.serviceId,kind:'create',payload},new Date().toISOString());
