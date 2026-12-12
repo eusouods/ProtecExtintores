@@ -3,15 +3,15 @@
 // aplicativo offline. Tudo é montado com textContent: nenhum dado vindo da API entra como HTML.
 
 const STYLE = `
-:root{color-scheme:dark;--bg:#0f0f10;--card:#1a1a1c;--line:#2e2e32;--text:#f4f4f5;--muted:#a1a1aa;--gold:#f5c400;--ok:#2fb86b;--bad:#e5484d}
+:root{color-scheme:dark;--bg:#151d29;--card:#202b39;--line:#34465a;--text:#eef4ff;--muted:#aabbd0;--gold:#3884fa;--ok:#69d9ae;--bad:#ff8f89}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:880px;margin:0 auto;padding:16px 14px 80px}
 h1{font-size:1.35rem;margin:0}h2{font-size:1.05rem;margin:0 0 10px}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
 .muted{color:var(--muted);font-size:.9rem}
-button,.btn{font:inherit;border:1px solid var(--line);background:#26262a;color:var(--text);padding:9px 14px;border-radius:10px;cursor:pointer;min-height:42px}
+button,.btn{font:inherit;border:1px solid var(--line);background:#263445;color:var(--text);padding:9px 14px;border-radius:999px;cursor:pointer;min-height:42px;transition:background-color .22s cubic-bezier(.2,0,0,1),transform .22s cubic-bezier(.2,0,0,1)}
 button:hover{border-color:#52525b}button:disabled{opacity:.5;cursor:not-allowed}
-.primary{background:var(--gold);color:#111;border-color:var(--gold);font-weight:700}
+.primary{background:var(--gold);color:#fff;border-color:var(--gold);font-weight:700}
 .danger{border-color:#7f2327;color:#ff9a9d}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
