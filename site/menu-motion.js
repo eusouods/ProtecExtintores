@@ -25,7 +25,7 @@
         }
       }
       collect(root);
-      sections.forEach((section, index) => this.transition(section, { duration: 400, delay: Math.min(index * 42, 168) }));
+      sections.forEach((section, index) => this.transition(section, { duration: 400, delay: Math.min(index * 42, 336) }));
     },
     countUp(element, from, to, format) {
       const text = element?.firstChild;

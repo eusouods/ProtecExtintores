@@ -125,6 +125,7 @@ try {
     return { start, delays, label: payment.getAttribute('aria-label') };
   });
   assert.deepEqual(await evaluate(() => [...document.querySelectorAll('.material-overview-card strong')].map(element => element.textContent)), ['0', '1', '2', '1'], 'Os cartões devem refletir equipamentos, serviços, clientes e alertas reais');
+  assert.deepEqual(await evaluate(() => [...document.querySelectorAll('.material-recent-row')].map(row => row.dataset.opsOrder).sort()), ['s1', 's2'], 'Serviços recentes devem excluir ordens canceladas');
   assert.equal(motion.start, 0);
   assert.match(motion.label, /R\$\s100,00/);
   assert.ok(motion.delays[0] < motion.delays[2] && motion.delays[0] <= motion.delays[1] && motion.delays[1] <= motion.delays[2], JSON.stringify(motion));

@@ -87,6 +87,13 @@ function orderList(orders,message){
  return orders.length?`<ul class="protec-overview-orders protec-overview-surface">${orders.map(orderCard).join('')}</ul>`:
   `<div class="protec-overview-surface">${empty(message)}</div>`;
 }
+function recentServices(orders){
+ if(!orders.length)return '<p class="material-recent-empty">Nenhum serviço registrado ainda.</p>';
+ return `<div class="material-recent-head" aria-hidden="true"><span>Código</span><span>Cliente</span><span>Serviço</span><span>Situação</span></div><ul class="material-recent-list">${orders.map(s=>{
+  const tone=s.closed?'done':s.employeeCompletedAt?'review':isPaused(s)?'paused':'work';
+  return `<li><button type="button" class="material-recent-row" data-ops-order="${esc(s.id)}"><span class="material-recent-code">${esc(s.code||'Ordem')}</span><span class="material-recent-client">${esc(s.clientName||'Cliente não informado')}</span><span class="material-recent-type">${esc(s.serviceType||'Serviço')}</span><span class="material-recent-status" data-tone="${tone}">${esc(orderStatus(s))}</span><span class="material-recent-arrow" aria-hidden="true">›</span></button></li>`;
+ }).join('')}</ul>`;
+}
 function bindOrders(root){root.querySelectorAll('[data-ops-order]').forEach(b=>b.onclick=()=>window.openServiceDetails(b.dataset.opsOrder));root.querySelectorAll('[data-ops-nav]').forEach(b=>b.onclick=()=>window.go(b.dataset.opsNav));}
 function adminHome(host){
  const previous=new Map([...host.querySelectorAll('.protec-summary-card[data-tone]')].map(card=>{
@@ -115,6 +122,7 @@ function adminHome(host){
  host.innerHTML=`<div class="ops-admin-home protec-overview">
   <header class="ops-hero"><div><h1>Olá, equipe!</h1><p>Gestão de serviços e extintores em um só lugar.</p></div><button class="btn" type="button" id="opsNewService">${overviewIcon('plus')} Nova ordem</button></header>
   <div class="material-overview-metrics" aria-label="Resumo da empresa">${previewMetrics.map(([icon,label,value,page])=>`<button type="button" class="material-overview-card" data-ops-nav="${page}" aria-label="${esc(label+': '+summaryNumber.format(value))}"><span class="material-overview-icon" data-kind="${icon}">${overviewIcon(icon)}</span><span class="material-overview-label">${esc(label)}<strong>${summaryNumber.format(value)}</strong></span></button>`).join('')}</div>
+  <section class="material-recent-panel" aria-labelledby="material-recent-title"><header><h2 id="material-recent-title">Serviços recentes</h2>${overviewLink('Ver todos','services')}</header>${recentServices(recent)}</section>
   <h2 class="material-operation-title">Operação e recebimentos</h2>
   <div class="protec-overview-metrics" aria-label="Resumo da operação">
    ${summaryCard('review','Aguardando revisão',review.length,'services')}
