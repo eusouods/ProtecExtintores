@@ -29,17 +29,26 @@ export const TENANT_INDEXES = [
 ];
 // Tabelas COMPARTILHADAS por todas as empresas: o cadastro de empresas e os limitadores de
 // tentativas por IP (compartilhar o limite é proposital: trocar de empresa não zera o limite).
-export const GLOBAL_TABLES = ['companies', 'master_sessions', 'login_attempts', 'customer_login_attempts', 'public_track_limits'];
+export const GLOBAL_TABLES = ['companies', 'master_sessions', 'billing_plans', 'company_billing', 'billing_invoices', 'master_settings', 'login_attempts', 'customer_login_attempts', 'public_track_limits'];
+export const GLOBAL_INDEXES = ['billing_invoices_status_idx'];
 const SYSTEM_TABLES = ['sqlite_master', 'sqlite_sequence', 'd1_migrations', 'json_each'];
 const HIDDEN_FROM_COMPANIES = new Set([...GLOBAL_TABLES, 'd1_migrations']);
 
 const TENANT_NAMES = new Set([...TENANT_TABLES, ...TENANT_INDEXES]);
-const KNOWN_NAMES = new Set([...TENANT_NAMES, ...GLOBAL_TABLES, ...SYSTEM_TABLES]);
+const KNOWN_NAMES = new Set([...TENANT_NAMES, ...GLOBAL_TABLES, ...GLOBAL_INDEXES, ...SYSTEM_TABLES]);
 const NAME_ALTERNATION = [...TENANT_NAMES].sort((a, b) => b.length - a.length).join('|');
 const NAME_PATTERN = new RegExp('"?\\b(' + NAME_ALTERNATION + ')\\b"?', 'g');
 const REFERENCE_PATTERN = /\b(?:(?<!\bDO\s+)UPDATE|FROM|JOIN|INTO|TABLE(?:\s+IF\s+(?:NOT\s+)?EXISTS)?|INDEX(?:\s+IF\s+NOT\s+EXISTS)?)\s+"?([A-Za-z_][A-Za-z0-9_]*)"?/gi;
 const ON_PATTERN = /\bON\s+"?([A-Za-z_][A-Za-z0-9_]*)"?\s*\(/gi;
 const PRAGMA_PATTERN = /\bPRAGMA\s+([A-Za-z_]+)\s*(?:\(\s*"?([A-Za-z_][A-Za-z0-9_]*)"?\s*\))?/gi;
+
+// Recursos por empresa. Hoje nenhuma empresa tem loja nem área de cliente: o sistema é só para
+// administrador, funcionário e vendedor. Para liberar a loja a uma empresa no futuro, é aqui.
+export const featuresFor = () => ({ customerArea: false });
+const CUSTOMER_PATHS = [/^\/api\/customer(\/|$)/, /^\/api\/public\/(orders|reviews|track)\/?$/];
+export function featureBlocks(company, pathname) {
+  return !featuresFor(company).customerArea && CUSTOMER_PATHS.some(pattern => pattern.test(pathname));
+}
 
 export const companyPrefix = id => Number(id) === BASE_COMPANY_ID ? '' : 't' + Number(id) + '_';
 export const companyMediaPrefix = id => Number(id) === BASE_COMPANY_ID ? '' : 'c' + Number(id) + '/';

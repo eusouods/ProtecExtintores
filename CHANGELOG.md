@@ -2,6 +2,27 @@
 
 Este arquivo guarda o diário de versões que antes ficava no README. O guia atual de uso e publicação está em `README.md`.
 
+## Multiempresa — Etapa 4 (sem identidade e só para equipe) (versão 82)
+
+- Todas as empresas, inclusive a principal, ficam sem identidade: sem nome, logo, CNPJ e contatos embutidos. A tela mostra o nome neutro "Painel" até o dono configurar o nome e enviar o logo em Configurações (o logo antigo forçado pelo sistema foi removido). Título da aba, manifesto, ícones e textos do site ficaram neutros; o logo e os ícones antigos da Protec saíram de `site/` (cópia em `extras/`).
+- Sem loja, sem área de cliente e sem pedidos públicos: o site abre direto na entrada de administrador, funcionário e vendedor. As rotas `/api/customer/*` e `/api/public/{orders,reviews,track}` respondem "não disponível" em todas as empresas; `/api/public` devolve só nome e logo. Os itens "Produtos da loja", "Pedidos", "Garantias" e "Avaliações" saem do menu do administrador e as páginas não abrem. Os dados existentes não são apagados.
+- Empresa nova nasce com as mesmas configurações padrão, mas sem nome. O nome dado na gestão é só etiqueta de gestão.
+- Limpeza única da identidade das empresas existentes, com cópia de segurança antes (`backups/antes-identidade-neutra.json`); se a cópia falhar, nada é apagado e a limpeza tenta de novo.
+- A tela de entrada busca o nome e o logo públicos da empresa. Correção: um logo vazio não gera mais imagem quebrada.
+- Versão do site 82 (aparelhos com o app instalado atualizam sozinhos).
+- Novos testes `scripts/test-identity.mjs` e `scripts/test-team-only-site.mjs` (site inteiro no navegador simulado).
+
+## Multiempresa — Etapa 3 (planos e cobrança do aluguel) (sem número de versão)
+
+- Planos com nome e valor mensal, escolhidos no painel de gestão. Cada empresa tem plano, dia de vencimento (1 a 28), dias de tolerância (0 a 30), teste grátis opcional e a opção de bloquear sozinha por atraso.
+- Cobranças mensais criadas sozinhas 7 dias antes do vencimento (rotina diária existente + botão "Atualizar cobranças"), uma por empresa e por mês, com o valor do plano na hora. Cobrança avulsa, registrar pagamento (forma, data e observação) e cancelar.
+- Atraso além da tolerância bloqueia a empresa sozinha; pagar ou cancelar a cobrança atrasada libera na hora. Bloqueio manual do dono nunca é desfeito pelo sistema; a empresa principal nunca é cobrada nem bloqueada. Datas no horário de Brasília.
+- "Meu Pix": chave, nome e cidade do recebedor; cada cobrança em aberto ganha o Pix "copia e cola" estático com o valor, para você enviar ao cliente. A confirmação do pagamento é manual.
+- Resumo no painel: recebido no mês, a receber, em atraso e previsão mensal; situação de cobrança em cada empresa (em dia, a vencer, vencida, em teste, sem plano).
+- Dados de cobrança são compartilhados e só do dono do sistema: ficam fora de qualquer backup, exportação ou restauração de empresa. Migração `0007_billing.sql` (a API também cria as tabelas sozinha).
+- Página de gestão: correções de montagem de listas e estilos em classes de CSS (compatível com a política de segurança da página).
+- Novo teste `scripts/test-billing.mjs`; o teste opcional da página passou a cobrir planos, Pix e cobrança.
+
 ## Multiempresa — Etapa 2 (painel de gestão) (sem número de versão)
 
 - Nova página de gestão em `/api/master/painel`, servida pela própria API (sem passar pelo site público nem pelo app offline), com login pela chave `MASTER_KEY` e sessão de 30 minutos. A chave não fica guardada no navegador; tentativas erradas são limitadas por IP.

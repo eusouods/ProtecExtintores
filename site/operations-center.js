@@ -164,7 +164,7 @@
     if(header&&!header.querySelector('.mobile-panel-brand')){
       const brand=document.createElement('span');brand.className='mobile-panel-brand';
       brand.innerHTML=`<span class="brand-mark" aria-hidden="true">${window.protecBrand.image(31)}</span><span id="mobilePanelBrandName"></span>`;
-      brand.lastElementChild.textContent=db.settings.company||'ProtecExtintores';
+      brand.lastElementChild.textContent=db.settings.company||'Painel';
       header.prepend(brand);
       const alert=document.createElement('button');alert.type='button';alert.className='mobile-panel-alert';alert.dataset.go='alerts';
       alert.setAttribute('aria-label','Alertas');alert.innerHTML=svg('bell');header.querySelector('.admin-top-right')?.prepend(alert);

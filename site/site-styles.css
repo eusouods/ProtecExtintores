@@ -241,7 +241,7 @@ footer{gap:28px;flex-wrap:wrap;align-items:flex-start}
 #publicProducts>.store-category{grid-column:1/-1;display:grid;gap:16px}#publicProducts>.store-category>h2{margin:12px 0 0;color:var(--ink)}#publicProducts .store-category>.product-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:18px}#publicProducts [data-category="Placas e sinalização"] .product-image .placeholder,#publicProducts [data-category="Hidrantes e mangueiras"] .product-image .placeholder,#publicProducts [data-category="Acessórios de prevenção"] .product-image .placeholder{display:grid;place-items:center;font-size:58px;background:none;filter:none}
 
 /* SOURCE: homepage-rebrand.css */
-/* Identidade pública ProtecExtintores: segura, clara e confortável em telas pequenas. */
+/* Identidade pública: segura, clara e confortável em telas pequenas. */
 #store{--ink:var(--ui-text,#20374a);--muted:var(--ui-muted,#526b80);--line:var(--ui-border,#c5d8e6);--paper:var(--ui-bg,#edf4fa);--white:var(--ui-panel,#f9fcff);--yellow:var(--ui-action,#226b99);--yellow2:var(--ui-action,#226b99);--green:var(--ui-success,#226b99);--red:var(--ui-warning,#20374a);--shadow:0 22px 60px rgb(var(--ui-scrim-rgb,17 14 12) / 0.11);background:var(--ui-raised,#dce9f3);color:var(--ui-text,#20374a);font-family:Inter,"Segoe UI",Nunito,system-ui,sans-serif}
 #store .topbar{height:78px;padding-inline:clamp(20px,6vw,96px);background:rgb(var(--ui-panel-rgb,249 252 255) / 0.937);border-bottom:1px solid rgb(var(--ui-ink-rgb,32 55 74) / 0.125);backdrop-filter:blur(14px)}
 #store .brand{font-size:20px;letter-spacing:-.55px;gap:11px}
@@ -690,7 +690,7 @@ body{font-family:Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(
 @media(max-width:520px){.customer-overview-order{grid-template-columns:minmax(0,1fr) auto;gap:8px}.customer-overview-order>div{grid-column:1/-1}.customer-overview-order>button{grid-column:2}.customer-overview-order .status{grid-column:1}}
 
 /* SOURCE: unified-panel-brand.css */
-/* Paleta compartilhada dos painéis: azul ProtecExtintores, branco e verde-lima. */
+/* Paleta compartilhada dos painéis: azul, branco e verde-lima. */
 :root{--ink:var(--ui-text,#20374a);--muted:var(--ui-muted,#526b80);--line:var(--ui-border,#c5d8e6);--paper:var(--ui-bg,#edf4fa);--white:var(--ui-panel,#f9fcff);--yellow:var(--ui-action,#226b99);--yellow2:var(--ui-action,#226b99);--green:var(--ui-success,#226b99);--shadow:0 18px 50px rgb(var(--ui-scrim-rgb,17 14 12) / 0.094);--dash-primary:var(--ui-action,#226b99);--dash-primary-hover:var(--ui-action,#226b99);--dash-accent:var(--ui-action,#226b99);--dash-accent-soft:var(--ui-selected,#dce9f3);--dash-green:var(--ui-success,#226b99);--dash-green-soft:var(--ui-success,#226b99);--dash-blue-soft:var(--ui-selected,#dce9f3);--admin-navy:var(--ui-text,#20374a);--admin-navy-2:var(--ui-text,#20374a);--admin-accent:var(--ui-action,#226b99);--admin-accent-soft:var(--ui-selected,#dce9f3);--admin-blue-soft:var(--ui-selected,#dce9f3);--admin-green:var(--ui-success,#226b99);--admin-green-soft:var(--ui-success,#226b99);--admin-bg:var(--ui-bg,#edf4fa);--admin-line:var(--ui-border,#c5d8e6);
 }
 

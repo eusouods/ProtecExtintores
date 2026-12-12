@@ -8,7 +8,9 @@
     "deploy": "wrangler deploy",
     "db:remote": "wrangler d1 migrations apply protecextintores-db --remote",
     "test:empresas": "node ../scripts/test-multi-company.mjs",
-    "test:painel": "node ../scripts/test-master-panel.mjs"
+    "test:painel": "node ../scripts/test-master-panel.mjs",
+    "test:cobranca": "node ../scripts/test-billing.mjs",
+    "test:identidade": "node ../scripts/test-identity.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.44.0"

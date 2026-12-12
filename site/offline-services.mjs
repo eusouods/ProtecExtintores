@@ -1,12 +1,12 @@
-import {paintingField,powderFields,powderPayload} from './workshop-ui.mjs?v=protec-interface-81';
-import {equipmentGroups,powderCapacity} from './workshop-rules.mjs?v=protec-interface-81';
-import './service-management.mjs?v=protec-interface-81';
-import {openOrderDetail,enhanceRegistrationSteps} from './operations-ui.mjs?v=protec-interface-81';
-import {vault,nativeCall} from './offline-vault.mjs?v=protec-interface-81';
-import {applyOperation,replayLocal,isPaused,adminChanges,applyAdminChanges,stageFlow} from './offline-rules.mjs?v=protec-interface-81';
-import {PART_NAMES,completed,cancelled,applyAdminOperation,finalizeAdminOrder,updateAdminOrder,preserveAndCapture,registrationCatalog,registrationQuote,normalizeRegistration,SALE_CONDITIONS,complementDefinitions,validateComplementSettings,registrationContacts,registrationCapacityAllowed,localDay,employeeCreatedService,employeeServiceView} from './service-rules.mjs?v=protec-interface-81';
+import {paintingField,powderFields,powderPayload} from './workshop-ui.mjs?v=protec-interface-82';
+import {equipmentGroups,powderCapacity} from './workshop-rules.mjs?v=protec-interface-82';
+import './service-management.mjs?v=protec-interface-82';
+import {openOrderDetail,enhanceRegistrationSteps} from './operations-ui.mjs?v=protec-interface-82';
+import {vault,nativeCall} from './offline-vault.mjs?v=protec-interface-82';
+import {applyOperation,replayLocal,isPaused,adminChanges,applyAdminChanges,stageFlow} from './offline-rules.mjs?v=protec-interface-82';
+import {PART_NAMES,completed,cancelled,applyAdminOperation,finalizeAdminOrder,updateAdminOrder,preserveAndCapture,registrationCatalog,registrationQuote,normalizeRegistration,SALE_CONDITIONS,complementDefinitions,validateComplementSettings,registrationContacts,registrationCapacityAllowed,localDay,employeeCreatedService,employeeServiceView} from './service-rules.mjs?v=protec-interface-82';
 
-const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./offline-services.css?v=protec-interface-81',import.meta.url);document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./offline-services.css?v=protec-interface-82',import.meta.url);document.head.append(css);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tokenKey='protecextintores_session',roleKey='protecextintores_role';
 const base=String(window.API_BASE_URL || (typeof API_BASE_URL!=='undefined'?API_BASE_URL:''));
@@ -281,7 +281,7 @@ new MutationObserver(()=>{renderAvailability();const root=document.getElementByI
 setInterval(()=>{if(active&&!document.hidden)hydrate().catch(()=>{});},3000);
 setInterval(()=>{if(localStorage.getItem(tokenKey)&&['employee','seller'].includes(localStorage.getItem(roleKey))&&!document.hidden&&navigator.onLine&&!locked)prepare(true).then(()=>sync()).catch(()=>{});},45000);
 async function initialize(){try{if(vault.native()){const state=await nativeCall('lockState');locked=state.locked;if(locked){await nativeCall('unlock');locked=false}}const saved=await vault.get('active');active=saved?.accountKey || '';if(active&&['employee','seller'].includes(localStorage.getItem(roleKey))){await hydrate();if(profile&&localStorage.getItem(tokenKey)){if(allowed())await showPortal()}else active=''}await initializeAdminOffline();}catch(error){notify(friendly(error));if(locked)showInitialLock()}finally{window.protecOfflineLoaded=true;window.dispatchEvent(new Event('protec-offline-ready'));if(!locked&&localStorage.getItem(tokenKey)&&['employee','seller'].includes(localStorage.getItem(roleKey)))prepare(true).then(()=>{showPortal();scheduleSync()}).catch(()=>scheduleRender());}}
-function showInitialLock(){for(const id of ['store','login','dashboard'])document.getElementById(id)?.classList.add('hidden');const root=document.getElementById('employeePortal');root.classList.remove('hidden');root.innerHTML='<section class="offline-locked"><h1>ProtecExtintores</h1><p>Desbloqueie o aparelho para abrir seus serviços.</p><button type="button" class="btn" data-unlock-initial>Desbloquear aparelho</button></section>';root.querySelector('[data-unlock-initial]').onclick=()=>initialize();}
+function showInitialLock(){for(const id of ['store','login','dashboard'])document.getElementById(id)?.classList.add('hidden');const root=document.getElementById('employeePortal');root.classList.remove('hidden');root.innerHTML='<section class="offline-locked"><h1>Painel</h1><p>Desbloqueie o aparelho para abrir seus serviços.</p><button type="button" class="btn" data-unlock-initial>Desbloquear aparelho</button></section>';root.querySelector('[data-unlock-initial]').onclick=()=>initialize();}
 initialize();
 
 
@@ -616,7 +616,7 @@ async function serviceModal(serviceId,title,body,onSave,label='Salvar'){
 function duration(file){return new Promise((resolve,reject)=>{const video=document.createElement('video'),url=URL.createObjectURL(file);let settled=false,seeking=false;const timer=setTimeout(()=>done(Error('Não foi possível conferir a duração do vídeo.')),15000);const done=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);video.onloadedmetadata=video.onseeked=video.ondurationchange=video.onerror=null;video.removeAttribute('src');video.load();URL.revokeObjectURL(url);error?reject(error):resolve(value)};const check=()=>{if(Number.isFinite(video.duration)&&video.duration>0){done(null,video.duration);return}if(!seeking){seeking=true;video.currentTime=1e100}};video.preload='metadata';video.onloadedmetadata=check;video.ondurationchange=()=>{if(Number.isFinite(video.duration)&&video.duration>0)done(null,video.duration)};video.onseeked=()=>{const seconds=Number.isFinite(video.duration)?video.duration:video.currentTime;done(!Number.isFinite(seconds)||seconds<=0?Error('Duração de vídeo inválida.'):null,seconds)};video.onerror=()=>done(Error('Este aparelho não conseguiu ler o vídeo.'));video.src=url})}
 
 let shellPreparing=null,shellReady=false,shellError='';
-const shellVersion='protec-interface-81';
+const shellVersion='protec-interface-82';
 async function prepareShell(account=''){
  if(shellPreparing)return shellPreparing;
  if(shellReady&&(await vault.get('shell:'+account))?.version===shellVersion)return;
@@ -991,4 +991,4 @@ window.settings=function(container){
  rate.onsubmit=async event=>{event.preventDefault();const c=current();if(!c)return;const previous=structuredClone(db.settings.registrationComplements),variant=rate.elements.variant.value,price=rate.elements.price.value===''?null:Number(rate.elements.price.value),cost=rate.elements.cost.value===''?null:Number(rate.elements.cost.value);try{store({...c,prices:{...c.prices,[variant]:price},costs:{...c.costs,[variant]:cost}});validateComplementSettings(db);if(!await window.save())throw Error('Não foi possível salvar o preço.');status.textContent='Preço e custo salvos. Apenas o preço sugerido é enviado à equipe.';}catch(error){db.settings.registrationComplements=previous;notify(error.message);}};
  refresh('wall-support');container.append(card);
 };
-import {equipmentCode,registrationAsset} from './equipment-registry.mjs?v=protec-interface-81';
+import {equipmentCode,registrationAsset} from './equipment-registry.mjs?v=protec-interface-82';

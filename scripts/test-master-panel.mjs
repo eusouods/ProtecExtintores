@@ -23,6 +23,7 @@ const test = async (name, fn) => { await fn(); passed++; console.log('ok -', nam
 const quiet = console.error; console.error = (...a) => { if (!/ExperimentalWarning/.test(a.join(' '))) quiet(...a); };
 
 let token;
+const counts = ({ billing, ...rest }) => rest; // o resumo de cobrança é testado em test-billing.mjs
 const login = async (ip = '203.0.113.9') => (await must(call('/api/master/login', { method: 'POST', body: { key: KEY }, ip }))).token;
 
 await test('Página: é servida com cabeçalhos de segurança e nunca como HTML solto de dados', async () => {
@@ -40,6 +41,7 @@ await test('Página: o script não usa nenhuma forma de inserir HTML e tem sinta
   const js = renderPanel('x').match(/<script nonce="x">([\s\S]*)<\/script>/)[1];
   assert.doesNotThrow(() => new Function(js));
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/.test(js));
+  assert.ok(!/\bstyle\s*:|setAttribute\(\s*['\"]style|\.style\./.test(js.replace("style: 'currency'", '')), 'a política de segurança da página bloqueia estilos escritos pelo script: use classes de CSS');
 });
 await test('Sem MASTER_KEY, painel e API simplesmente não existem', async () => {
   const off = { ...env, MASTER_KEY: undefined }, short = { ...env, MASTER_KEY: 'curta' };
@@ -61,7 +63,7 @@ await test('Acesso: sem sessão, com sessão falsa ou com chave errada nada é l
 await test('Visão geral: resumo, empresa principal com números e link do site', async () => {
   await must(call('/api/login', { method: 'POST', body: { username: 'admin', password: 'Senha-Principal-123' } })); // em produção a principal já tem dados
   const r = await must(call('/api/master/companies', { bearer: token }));
-  assert.deepEqual(r.summary, { total: 1, active: 1, suspended: 0, failed: 0 });
+  assert.deepEqual(counts(r.summary), { total: 1, active: 1, suspended: 0, failed: 0 });
   assert.match(r.siteUrl, /^https:\/\/.+\/$/);
   const [principal] = r.companies;
   assert.equal(principal.slug, 'protec'); assert.equal(principal.is_principal, true);
@@ -76,7 +78,7 @@ await test('Criar: pelo painel, com validações, e a empresa nova já entra e a
   await must(call('/api/master/companies', { method: 'POST', bearer: token, body: { name: 'Repetida', slug: 'extintores-sul', adminPassword: 'Senha-Sul-12345' } }), 409);
   await must(call('/t/extintores-sul/api/login', { method: 'POST', body: { username: 'dono-sul', password: 'Senha-Sul-12345' } }));
   const r = await must(call('/api/master/companies', { bearer: token }));
-  assert.deepEqual(r.summary, { total: 2, active: 2, suspended: 0, failed: 0 });
+  assert.deepEqual(counts(r.summary), { total: 2, active: 2, suspended: 0, failed: 0 });
   const sul = r.companies.find(c => c.slug === 'extintores-sul');
   assert.deepEqual([sul.is_principal, sul.stats.clients, sul.stats.services], [false, 0, 0]);
 });
@@ -86,7 +88,7 @@ await test('Nomes estranhos voltam como texto puro na API (a página os mostra c
   const r = await call('/api/master/companies', { bearer: token });
   assert.match(r.headers.get('Content-Type'), /application\/json/); assert.equal(r.data.companies.find(c => c.slug === 'nome-estranho').name, name);
 });
-await test('Renomear: muda na lista e também no painel da própria empresa; valida o nome', async () => {
+await test('Renomear: muda só a etiqueta da gestão; a identidade dentro da empresa continua em branco; valida o nome', async () => {
   await must(call('/api/master/companies/extintores-sul', { method: 'PATCH', bearer: token, body: { name: 'X' } }), 400);
   await must(call('/api/master/companies/extintores-sul', { method: 'PATCH', bearer: token, body: {} }), 400);
   await must(call('/api/master/companies/nao-existe', { method: 'PATCH', bearer: token, body: { name: 'Qualquer' } }), 404);
@@ -94,7 +96,7 @@ await test('Renomear: muda na lista e também no painel da própria empresa; val
   assert.equal(r.company.name, 'Extintores do Sul Ltda');
   const sulToken = (await must(call('/t/extintores-sul/api/login', { method: 'POST', body: { username: 'dono-sul', password: 'Senha-Sul-12345' } }))).token;
   const state = await must(call('/t/extintores-sul/api/admin/state', { bearer: sulToken }));
-  assert.equal((state.state || state).settings.company, 'Extintores do Sul Ltda');
+  assert.equal((state.state || state).settings.company, '', 'o nome da gestão não vira identidade da empresa');
 });
 await test('Bloquear e reativar: bloqueio derruba todo acesso, mantém os dados e a principal é protegida', async () => {
   const sulToken = (await must(call('/t/extintores-sul/api/login', { method: 'POST', body: { username: 'dono-sul', password: 'Senha-Sul-12345' } }))).token;
