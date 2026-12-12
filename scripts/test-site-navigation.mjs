@@ -75,6 +75,7 @@ try {
   await send('Page.navigate', { url });
   await until(() => evaluate(() => document.readyState === 'complete' && Boolean(window.protecOfflineLoaded && window.openServiceDetails && window.protecClientView)), 'Módulos do site não iniciaram');
 
+  if (await evaluate(() => window.PROTEC_FEATURES?.customerArea !== false)) {
   await evaluate(() => {
     const prior = window.apiCall;
     window.apiCall = (path, ...args) => {
@@ -90,6 +91,7 @@ try {
   });
   try { await until(async () => { const state = await visibleTracking(); return state.code.startsWith('FS-') && state.shown && state.content.includes(state.code); }, 'O botão não abriu o rastreio'); }
   catch (error) { console.error(await visibleTracking()); throw error; }
+  }
 
   await evaluate(() => {
     localStorage.setItem('protecextintores_role', 'admin');
