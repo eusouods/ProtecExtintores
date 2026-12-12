@@ -1,0 +1,13 @@
+/* Material-inspired visual language shared by desktop and mobile. */
+:root{--material-ease:cubic-bezier(.2,0,0,1);--material-radius:20px;--material-shadow:0 2px 10px rgb(var(--ui-ink-rgb,24 33 55)/.07)}
+html:root body :is(#dashboard,#employeePortal,#login) :is(.panel,.stat,.config-card,.employee-service,.admin-record-card,.admin-person-card,.seller-dashboard,.ops-month,.ops-summary article,.protec-summary-card){border-radius:var(--material-radius)!important;box-shadow:var(--material-shadow)!important}
+html:root body :is(#dashboard,#employeePortal,#login) :is(.btn,.icon-btn,button,input,select,textarea){transition:background-color 220ms var(--material-ease),color 220ms var(--material-ease),border-color 220ms var(--material-ease),box-shadow 220ms var(--material-ease),transform 220ms var(--material-ease)}
+html:root body :is(#dashboard,#employeePortal,#login) :is(.btn,.icon-btn){border-radius:999px!important;min-height:40px}
+html:root body :is(#dashboard,#employeePortal,#login) :is(input,select,textarea){border-radius:12px!important}
+html:root body :is(#dashboard,#employeePortal,#login) :is(button,.btn):active{transform:scale(.97)}
+html:root body :is(#dashboard,#employeePortal) :is(.side-nav button,.mobile-admin-nav button,#adminTabbar button){border-radius:999px!important}
+html:root body :is(#dashboard,#employeePortal) :is(.side-nav button.active,[aria-current="page"]){background:var(--ui-selected)!important;color:var(--ui-text)!important;box-shadow:none!important}
+html:root body :is(.modal,.client-record-dialog){border-radius:24px!important}
+html:root body :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--ui-focus)!important;outline-offset:3px}
+@media(max-width:760px){html:root body :is(#dashboard,#employeePortal) :is(.panel,.stat,.protec-summary-card){border-radius:18px!important}html:root body :is(#adminTabbar,.mobile-admin-nav){box-shadow:0 -3px 18px rgb(var(--ui-ink-rgb,24 33 55)/.08)}}
+@media(prefers-reduced-motion:reduce){html:root body :is(#dashboard,#employeePortal,#login) :is(button,input,select,textarea){transition:none!important}html:root body :is(#dashboard,#employeePortal,#login) :is(button,.btn):active{transform:none}}
