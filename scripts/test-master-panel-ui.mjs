@@ -39,7 +39,7 @@ await until(()=>d.querySelector('.error').textContent.includes('inválida'),'err
 type(d.getElementById('key'),KEY); submit(d.querySelector('form.login'));
 await until(()=>d.querySelector('.cards'),'painel'); step('chave certa abre o painel');
 assert.equal(d.getElementById('key'),null);
-assert.deepEqual([...d.querySelectorAll('.stat')].map(s=>s.textContent),['1Empresas','1Ativas','0Bloqueadas']); step('resumo: 1 empresa, 1 ativa, 0 bloqueadas');
+assert.deepEqual([...d.querySelectorAll('.cards:not(.money) .stat')].map(s=>s.textContent),['1Empresas','1Ativas','0Bloqueadas']); step('resumo: 1 empresa, 1 ativa, 0 bloqueadas');
 assert.match(d.querySelector('.company').textContent,/Empresa principal · protec/); assert.ok(!btn('Bloquear'),'principal sem botão Bloquear'); step('principal aparece sem botão de bloquear');
 assert.ok(w.sessionStorage.getItem('protec_master_token'),'sessão guardada só na aba'); assert.ok(!w.sessionStorage.getItem('protec_master_token').includes(KEY)); step('a chave não é guardada, só a sessão');
 
@@ -76,7 +76,7 @@ const open=[...card().querySelectorAll('a')].find(a=>a.textContent==='Abrir site
 cbtn('Bloquear').click(); await until(()=>d.querySelector('dialog[open]'),'bloquear');
 assert.match(d.querySelector('dialog').textContent,/Bloquear Extintores do Sul\?/); submit(d.querySelector('dialog form'));
 await until(()=>card().querySelector('.badge').textContent==='Bloqueada'&&cbtn('Reativar'),'bloqueada'); step('bloquear mostra "Bloqueada" e troca o botão por Reativar');
-assert.deepEqual([...d.querySelectorAll('.stat')].map(s=>s.textContent),['2Empresas','1Ativas','1Bloqueadas']); step('resumo atualiza: 1 bloqueada');
+assert.deepEqual([...d.querySelectorAll('.cards:not(.money) .stat')].map(s=>s.textContent),['2Empresas','1Ativas','1Bloqueadas']); step('resumo atualiza: 1 bloqueada');
 cbtn('Reativar').click(); await until(()=>card().querySelector('.badge').textContent==='Ativa'&&cbtn('Bloquear'),'reativada'); step('reativar');
 
 // 7. senha do admin
@@ -84,6 +84,58 @@ cbtn('Senha do admin').click(); await until(()=>d.querySelector('dialog[open]'),
 type(dlgInput('password'),'Nova-Senha-123'); submit(d.querySelector('dialog form'));
 await until(()=>[...d.querySelectorAll('.toast')].some(t=>t.textContent==='Senha trocada'),'senha trocada'); step('trocar senha do administrador');
 const loginNew=await worker.fetch(new Request('https://api.teste/t/sul-extintores/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'dono',password:'Nova-Senha-123'})}),env,ctx); assert.equal(loginNew.status,200); step('a nova senha realmente funciona no login da empresa');
+
+// 7b. cobrança: planos, Pix e cobrança de uma empresa
+const wide=()=>d.querySelector('dialog.wide');
+const wbtn=t=>[...wide().querySelectorAll('button')].find(b=>b.textContent.trim()===t);
+const topDialog=()=>[...d.querySelectorAll('dialog[open]')].pop();
+const tbtn=t=>[...topDialog().querySelectorAll('button')].find(b=>b.textContent.trim()===t);
+assert.match(d.querySelector('.cards.money').textContent,/Recebido no mês.*A receber no mês.*Em atraso/s); step('resumo financeiro aparece no topo');
+btn('Planos').click(); await until(()=>wide(),'planos');
+assert.match(wide().textContent,/Nenhum plano ainda/); step('planos: começa vazio');
+wbtn('Novo plano').click(); await until(()=>d.querySelectorAll('dialog[open]').length===2,'novo plano');
+type(dlgInput('name'),'Básico'); type(dlgInput('price'),'abc'); submit(topDialog().querySelector('form'));
+await until(()=>topDialog().querySelector('.error').textContent.includes('valor válido'),'valor inválido'); step('plano: valor inválido mostra erro');
+type(dlgInput('price'),'99,90'); submit(topDialog().querySelector('form'));
+await until(()=>wide()&&wide().textContent.includes('R$')&&wide().textContent.includes('99,90'),'plano criado'); step('criar plano com valor em reais');
+wbtn('Novo plano').click(); await until(()=>d.querySelectorAll('dialog[open]').length===2,'novo plano 2');
+type(dlgInput('name'),'<img src=x onerror="window.__xss=2">'); type(dlgInput('price'),'199'); submit(topDialog().querySelector('form'));
+await until(()=>wide()&&wide().textContent.includes('onerror'),'segundo plano'); step('segundo plano');
+assert.equal(d.querySelector('img'),null); assert.equal(w.__xss,undefined); step('nome de plano malicioso aparece como texto');
+[...wide().querySelectorAll('.inv')].find(x=>x.textContent.includes('onerror')).querySelector('button:nth-child(2)').click();
+await until(()=>wide()&&wide().textContent.includes('onerror')&&wide().textContent.includes('desativado'),'desativado'); step('desativar plano');
+wbtn('Fechar').click(); assert.equal(wide(),null);
+
+btn('Meu Pix').click(); await until(()=>d.querySelector('dialog[open]'),'pix');
+type(dlgInput('pixKey'),'chave-valida-123'); type(dlgInput('pixName'),''); type(dlgInput('pixCity'),''); submit(d.querySelector('dialog form'));
+await until(()=>d.querySelector('dialog .error').textContent.includes('nome do recebedor'),'erro pix'); step('Pix: exige nome e cidade');
+type(dlgInput('pixName'),'Dono do Sistema'); type(dlgInput('pixCity'),'Teresina'); submit(d.querySelector('dialog form'));
+await until(()=>[...d.querySelectorAll('.toast')].some(t=>t.textContent==='Pix salvo'),'pix salvo'); step('Pix salvo');
+
+assert.match(card().textContent,/Escolha um plano/); assert.match(card().textContent,/Sem plano/); step('empresa nova aparece "Sem plano"');
+cbtn('Cobrança').click(); await until(()=>wide(),'cobrança');
+assert.match(wide().querySelector('h2').textContent,/Cobrança · Extintores do Sul/); step('abre a tela de cobrança da empresa');
+const sel=wide().querySelector('select[name=planId]'); assert.ok([...sel.options].some(o=>o.textContent.startsWith('Básico')),'plano ativo aparece'); assert.ok(![...sel.options].some(o=>o.textContent.startsWith('<img')),'plano desativado não aparece'); step('só planos ativos podem ser escolhidos');
+const basicId=[...sel.options].find(o=>o.textContent.startsWith('Básico')).value;
+sel.value=basicId; wide().querySelector('[name=dueDay]').value='0'; wbtn('Salvar configuração').click();
+await until(()=>wide().querySelector('.error').textContent.includes('Dia de vencimento'),'dia inválido'); step('dia de vencimento inválido mostra erro');
+wide().querySelector('[name=dueDay]').value='10'; wide().querySelector('[name=graceDays]').value='5'; wbtn('Salvar configuração').click();
+await until(()=>[...d.querySelectorAll('.toast')].some(t=>t.textContent==='Cobrança salva')&&wide()?.querySelector('select[name=planId]').value===basicId,'config salva'); step('salvar plano, vencimento e tolerância');
+assert.match(card().textContent,/Básico · R\$\s?99,90\/mês · vence dia 10/); step('o cartão da empresa mostra plano e valor');
+wbtn('Nova cobrança').click(); await until(()=>d.querySelectorAll('dialog[open]').length===2,'nova cobrança');
+type(dlgInput('reference'),new Date().toISOString().slice(0,7)); type(dlgInput('amount'),'120,50'); submit(topDialog().querySelector('form'));
+await until(()=>wide()&&wide().querySelector('.inv')&&wide().textContent.includes('120,50'),'cobrança criada'); step('criar cobrança avulsa de R$ 120,50');
+await until(()=>[...wide().querySelectorAll('button')].some(b=>b.textContent==='Copiar Pix'),'botão pix');
+tbtn('Copiar Pix').click(); await until(()=>w.__copied&&w.__copied.startsWith('000201'),'pix copiado');
+assert.ok(w.__copied.includes('br.gov.bcb.pix')&&w.__copied.includes('120.50')&&w.__copied.includes('DONO DO SISTEMA')); step('copiar o "copia e cola" do Pix com o valor certo');
+wbtn('Marcar como pago').click(); await until(()=>d.querySelectorAll('dialog[open]').length===2,'pagar');
+assert.equal(dlgInput('method').value,'pix'); assert.match(dlgInput('paidAt').value,/^\d{4}-\d{2}-\d{2}$/);
+type(dlgInput('note'),'Pix do dono'); submit(topDialog().querySelector('form'));
+await until(()=>wide()&&wide().textContent.includes('Paga em')&&wide().textContent.includes('Pix do dono'),'paga'); step('registrar pagamento com observação');
+assert.ok(![...wide().querySelectorAll('button')].some(b=>b.textContent==='Marcar como pago'),'cobrança paga não tem mais botões'); step('cobrança paga fica sem botões de ação');
+wbtn('Fechar').click();
+await until(()=>[...d.querySelectorAll('.cards.money .stat')][0].textContent.includes('120,50'),'recebido no mês'); step('"Recebido no mês" soma o pagamento: '+d.querySelector('.cards.money .stat').textContent);
+btn('Atualizar cobranças').click(); await until(()=>[...d.querySelectorAll('.toast')].some(t=>/cobrança\(s\) criada\(s\)/.test(t.textContent)),'rodar cobranças'); step('botão "Atualizar cobranças" roda a rotina');
 
 // 8. sessão expirada volta ao login; sair
 env.DB.raw.exec('UPDATE master_sessions SET expires_at=1');

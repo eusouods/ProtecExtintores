@@ -23,7 +23,20 @@ button:hover{border-color:#52525b}button:disabled{opacity:.5;cursor:not-allowed}
 .badge.active{color:var(--ok);border-color:#1f6b43}.badge.suspended{color:var(--bad);border-color:#7f2327}.badge.other{color:var(--gold);border-color:#7a6200}
 .meta{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 12px;color:var(--muted);font-size:.9rem}
 .actions{display:flex;flex-wrap:wrap;gap:8px}
-.bar{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap}
+.flat{margin:0}.forecast{margin:-4px 0 14px}.spaced{margin-top:18px}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.cards.money{grid-template-columns:repeat(3,1fr)}.stat.sm b{font-size:1.15rem}
+.pill{font-size:.75rem;border-radius:999px;padding:3px 10px;border:1px solid var(--line);white-space:nowrap}
+.pill.em_dia{color:var(--ok);border-color:#1f6b43}.pill.a_vencer{color:var(--gold);border-color:#7a6200}.pill.vencida{color:#ff9a9d;border-color:#7f2327}.pill.teste{color:#7cc4ff;border-color:#24557a}.pill.sem_plano{color:var(--muted)}
+.billrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;font-size:.9rem;color:var(--muted)}
+.inv{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}.inv .top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.inv .actions{margin-top:8px}.inv small{color:var(--muted)}
+.wide{width:min(620px,94vw);max-height:90vh;overflow:auto}
+select{width:100%;font:inherit;background:#101012;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+input[type=checkbox]{width:auto;min-height:0;margin-right:8px;vertical-align:middle}
+.check{display:flex;align-items:center;margin:14px 0 0;font-size:.95rem}.check input{margin-right:10px}
 form.login{max-width:380px;margin:12vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
 label{display:block;margin:12px 0 4px;font-size:.9rem}input{width:100%;font:inherit;background:#101012;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
 input:focus,button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
@@ -32,7 +45,7 @@ dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);co
 dialog::backdrop{background:rgba(0,0,0,.65)}
 .row{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#f4f4f5;color:#111;border-radius:10px;padding:10px 16px;font-weight:600;max-width:90vw}
-@media(max-width:520px){.cards{grid-template-columns:1fr 1fr 1fr}.stat b{font-size:1.3rem}}
+@media(max-width:520px){.cards{grid-template-columns:1fr 1fr 1fr}.stat b{font-size:1.3rem}.cards.money .stat b{font-size:1rem}}
 `;
 
 const SCRIPT = `
@@ -53,8 +66,13 @@ const SCRIPT = `
     for (const kid of kids.flat(Infinity)) { if (kid == null || kid === false) continue; el.append(kid.nodeType ? kid : document.createTextNode(String(kid))); }
     return el;
   };
+  const put = (el, ...kids) => el.append(...kids.flat(Infinity).filter(k => k != null && k !== false));
   const when = iso => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'; };
   const day = iso => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleDateString('pt-BR') : '—'; };
+  const ymd = text => { const m = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(text || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : '—'; };
+  const ref = text => { const m = /^(\\d{4})-(\\d{2})$/.exec(text || ''); return m ? m[2] + '/' + m[1] : text; };
+  const money = cents => (Number(cents || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const toCents = text => { const n = Number(String(text).trim().replace(/\\./g, '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : NaN; };
   const statusText = { active: 'Ativa', suspended: 'Bloqueada', provisioning: 'Criando…', failed: 'Com defeito' };
 
   async function api(path, { method = 'GET', body } = {}) {
@@ -67,8 +85,10 @@ const SCRIPT = `
   }
   function forget() { token = ''; try { sessionStorage.removeItem('protec_master_token'); } catch {} }
   function toast(text) { const t = h('div', { class: 'toast', role: 'status' }, text); document.body.append(t); setTimeout(() => t.remove(), 2600); }
+  const closeAll = () => document.querySelectorAll('dialog').forEach(d => d.remove());
 
   function renderLogin(message = '') {
+    closeAll();
     const error = h('p', { class: 'error', role: 'alert' }, message);
     const input = h('input', { type: 'password', id: 'key', autocomplete: 'off', required: true, minlength: '16' });
     const button = h('button', { class: 'primary', type: 'submit' }, 'Entrar');
@@ -83,33 +103,121 @@ const SCRIPT = `
     app.replaceChildren(form); input.focus();
   }
 
+  function field(f) {
+    if (f.type === 'select') return h('select', { name: f.name }, f.options.map(([value, label]) => h('option', { value, selected: String(value) === String(f.value ?? '') }, label)));
+    if (f.type === 'checkbox') return h('input', { type: 'checkbox', name: f.name, checked: Boolean(f.value) });
+    return h('input', { name: f.name, type: f.type || 'text', value: f.value ?? '', required: f.required !== false, minlength: f.minlength, maxlength: f.maxlength, pattern: f.pattern, autocomplete: 'off', placeholder: f.placeholder, inputmode: f.inputmode, ...(f.attrs || {}) });
+  }
+
   function dialog({ title, intro, fields = [], submit, danger = false, onSubmit }) {
     const error = h('p', { class: 'error', role: 'alert' });
-    const inputs = fields.map(f => h('input', { name: f.name, type: f.type || 'text', value: f.value || '', required: f.required !== false, minlength: f.minlength, maxlength: f.maxlength, pattern: f.pattern, autocomplete: 'off', placeholder: f.placeholder }));
+    const inputs = fields.map(field);
     const send = h('button', { class: danger ? 'danger' : 'primary', type: 'submit' }, submit);
     const dlg = h('dialog', {}, h('form', { method: 'dialog', onsubmit: async event => {
       event.preventDefault(); error.textContent = ''; send.disabled = true;
-      try { await onSubmit(Object.fromEntries(fields.map((f, i) => [f.name, inputs[i].value]))); dlg.close(); dlg.remove(); }
+      try { await onSubmit(Object.fromEntries(fields.map((f, i) => [f.name, f.type === 'checkbox' ? inputs[i].checked : inputs[i].value]))); dlg.close(); dlg.remove(); }
       catch (e) { error.textContent = e.message; send.disabled = false; }
     } },
       h('h2', {}, title), intro ? h('p', { class: 'muted' }, intro) : null,
-      fields.map((f, i) => [h('label', {}, f.label), inputs[i], f.hint ? h('div', { class: 'hint' }, f.hint) : null]),
+      fields.map((f, i) => f.type === 'checkbox'
+        ? h('label', { class: 'check' }, inputs[i], f.label)
+        : [h('label', {}, f.label), inputs[i], f.hint ? h('div', { class: 'hint' }, f.hint) : null]),
       error, h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => { dlg.close(); dlg.remove(); } }, 'Cancelar'), send)));
     document.body.append(dlg); dlg.showModal(); inputs[0]?.focus();
+    return dlg;
   }
 
   const siteLink = c => { if (c.is_principal) return data.siteUrl; return data.siteUrl + (data.siteUrl.includes('?') ? '&' : '?') + 'empresa=' + encodeURIComponent(c.slug); };
 
-  async function copy(text) {
-    try { await navigator.clipboard.writeText(text); toast('Link copiado'); }
-    catch { dialog({ title: 'Copie o link', fields: [{ name: 'link', label: 'Link da empresa', value: text }], submit: 'Fechar', onSubmit: async () => {} }); }
+  async function copy(text, done = 'Copiado') {
+    try { await navigator.clipboard.writeText(text); toast(done); }
+    catch { dialog({ title: 'Copie o texto', fields: [{ name: 'text', label: 'Texto', value: text }], submit: 'Fechar', onSubmit: async () => {} }); }
+  }
+
+  // ---------- Planos ----------
+  async function showPlans() {
+    const { plans } = await api('/plans');
+    const dlg = h('dialog', { class: 'wide' });
+    const again = async () => { dlg.remove(); await showPlans(); };
+    const priceField = value => ({ name: 'price', label: 'Valor por mês (R$)', value, inputmode: 'decimal', placeholder: '99,90' });
+    put(dlg, h('h2', {}, 'Planos'), h('p', { class: 'muted' }, 'Cada empresa escolhe um plano e paga o valor todo mês. Mudar o valor de um plano vale para as próximas cobranças.'),
+      plans.length ? plans.map(p => h('div', { class: 'inv' }, h('div', { class: 'top' }, h('strong', {}, p.name), h('span', {}, money(p.price_cents) + ' / mês' + (p.active ? '' : ' · desativado'))),
+        h('div', { class: 'actions' },
+          h('button', { onclick: () => dialog({ title: 'Editar plano', fields: [{ name: 'name', label: 'Nome do plano', value: p.name, minlength: 2, maxlength: 60 }, priceField((p.price_cents / 100).toFixed(2).replace('.', ','))], submit: 'Salvar', onSubmit: async v => { const cents = toCents(v.price); if (Number.isNaN(cents)) throw new Error('Informe um valor válido.'); await api('/plans/' + p.id, { method: 'PATCH', body: { name: v.name, priceCents: cents } }); await again(); await load(); } }) }, 'Editar'),
+          h('button', { onclick: async () => { try { await api('/plans/' + p.id, { method: 'PATCH', body: { active: !p.active } }); await again(); } catch (e) { toast(e.message); } } }, p.active ? 'Desativar' : 'Ativar')))) : h('p', { class: 'muted' }, 'Nenhum plano ainda. Crie o primeiro abaixo.'),
+      h('div', { class: 'row' }, h('button', { onclick: () => { dlg.remove(); } }, 'Fechar'), h('button', { class: 'primary', onclick: () => dialog({ title: 'Novo plano', fields: [{ name: 'name', label: 'Nome do plano', minlength: 2, maxlength: 60, placeholder: 'Básico' }, priceField('')], submit: 'Criar plano', onSubmit: async v => { const cents = toCents(v.price); if (Number.isNaN(cents)) throw new Error('Informe um valor válido.'); await api('/plans', { method: 'POST', body: { name: v.name, priceCents: cents } }); await again(); } }) }, 'Novo plano')));
+    document.body.append(dlg); dlg.showModal();
+  }
+
+  // ---------- Pix ----------
+  async function showPixSettings() {
+    const settings = await api('/settings');
+    dialog({ title: 'Seu Pix para receber', intro: 'Usado para gerar o "copia e cola" de cada cobrança, já com o valor. A confirmação do pagamento continua sendo sua.', fields: [
+      { name: 'pixKey', label: 'Chave Pix', value: settings.pixKey, required: false, maxlength: 77 },
+      { name: 'pixName', label: 'Nome do recebedor', value: settings.pixName, required: false, maxlength: 60 },
+      { name: 'pixCity', label: 'Cidade', value: settings.pixCity, required: false, maxlength: 40 }
+    ], submit: 'Salvar', onSubmit: async v => { await api('/settings', { method: 'PUT', body: v }); toast('Pix salvo'); } });
+  }
+
+  // ---------- Cobrança de uma empresa ----------
+  const stateText = s => ({ sem_plano: 'Sem plano', teste: 'Em teste até ' + ymd(s.until), em_dia: 'Em dia', a_vencer: 'A vencer em ' + ymd(s.dueDate) + ' · ' + money(s.amountCents), vencida: 'Vencida há ' + s.days + (s.days === 1 ? ' dia' : ' dias') + ' · ' + money(s.amountCents) })[s.code] || s.label;
+
+  async function showBilling(c) {
+    const detail = await api('/companies/' + c.slug + '/billing');
+    const dlg = h('dialog', { class: 'wide' });
+    const again = async () => { dlg.remove(); await load(); await showBilling(c); };
+    const b = detail.billing;
+    const planOptions = [['', 'Sem plano'], ...detail.plans.filter(p => p.active || p.id === b.planId).map(p => [p.id, p.name + ' — ' + money(p.price_cents)])];
+    const error = h('p', { class: 'error', role: 'alert' });
+    const plan = field({ type: 'select', name: 'planId', options: planOptions, value: b.planId ?? '' });
+    const dueDay = field({ name: 'dueDay', type: 'number', value: b.dueDay, attrs: { min: 1, max: 28 } });
+    const grace = field({ name: 'graceDays', type: 'number', value: b.graceDays, attrs: { min: 0, max: 30 } });
+    const trial = field({ name: 'trialEndsAt', type: 'date', value: b.trialEndsAt || '', required: false });
+    const auto = field({ type: 'checkbox', name: 'autoBlock', value: b.autoBlock });
+    const save = h('button', { class: 'primary', onclick: async event => {
+      event.target.disabled = true; error.textContent = '';
+      try { await api('/companies/' + c.slug + '/billing', { method: 'PUT', body: { planId: plan.value === '' ? null : Number(plan.value), dueDay: Number(dueDay.value), graceDays: Number(grace.value), trialEndsAt: trial.value || null, autoBlock: auto.checked } }); toast('Cobrança salva'); await again(); }
+      catch (e) { error.textContent = e.message; event.target.disabled = false; }
+    } }, 'Salvar configuração');
+    const pay = i => dialog({ title: 'Registrar pagamento', intro: c.name + ' · ' + ref(i.reference) + ' · ' + money(i.amountCents), fields: [
+      { name: 'method', label: 'Forma de pagamento', type: 'select', value: 'pix', options: [['pix', 'Pix'], ['dinheiro', 'Dinheiro'], ['transferencia', 'Transferência'], ['outro', 'Outra']] },
+      { name: 'paidAt', label: 'Data do pagamento', type: 'date', value: detail.today },
+      { name: 'note', label: 'Observação (opcional)', required: false, maxlength: 200 }
+    ], submit: 'Confirmar pagamento', onSubmit: async v => { await api('/invoices/' + i.id + '/pay', { method: 'POST', body: v }); toast('Pagamento registrado'); await again(); } });
+    const cancel = i => dialog({ title: 'Cancelar cobrança?', intro: ref(i.reference) + ' · ' + money(i.amountCents) + '. Ela deixa de contar como dívida.', submit: 'Cancelar cobrança', danger: true, onSubmit: async () => { await api('/invoices/' + i.id + '/cancel', { method: 'POST' }); toast('Cobrança cancelada'); await again(); } });
+    const newInvoice = () => dialog({ title: 'Nova cobrança', intro: 'Cria uma cobrança avulsa ou de um mês que ainda não foi gerado.', fields: [
+      { name: 'reference', label: 'Mês de referência', type: 'month', value: detail.today.slice(0, 7) },
+      { name: 'dueDate', label: 'Vencimento (opcional)', type: 'date', required: false },
+      { name: 'amount', label: 'Valor em R$ (vazio = valor do plano)', required: false, inputmode: 'decimal' }
+    ], submit: 'Criar cobrança', onSubmit: async v => { const body = { reference: v.reference }; if (v.dueDate) body.dueDate = v.dueDate; if (v.amount.trim()) { const cents = toCents(v.amount); if (Number.isNaN(cents) || cents < 1) throw new Error('Informe um valor válido.'); body.amountCents = cents; } await api('/companies/' + c.slug + '/invoices', { method: 'POST', body }); toast('Cobrança criada'); await again(); } });
+    const invoiceCard = i => {
+      const statusLabel = i.status === 'paid' ? 'Paga em ' + ymd(i.paidAt) + (i.method ? ' · ' + i.method : '') : i.status === 'canceled' ? 'Cancelada' : (i.dueDate < detail.today ? 'Vencida' : 'Aberta');
+      return h('div', { class: 'inv' }, h('div', { class: 'top' }, h('strong', {}, ref(i.reference) + ' · ' + money(i.amountCents)), h('span', {}, statusLabel)),
+        h('small', {}, 'Vence em ' + ymd(i.dueDate) + ' · ' + i.planName + (i.note ? ' · ' + i.note : '')),
+        i.status === 'open' ? h('div', { class: 'actions' }, [i.pix && h('button', { onclick: () => copy(i.pix, 'Pix copiado') }, 'Copiar Pix'), h('button', { class: 'primary', onclick: () => pay(i) }, 'Marcar como pago'), h('button', { class: 'danger', onclick: () => cancel(i) }, 'Cancelar')]) : null);
+    };
+    put(dlg, h('h2', {}, 'Cobrança · ' + c.name), h('div', { class: 'billrow' }, h('span', { class: 'pill ' + detail.state.code }, stateText(detail.state)), b.billingBlocked ? h('span', {}, 'Bloqueada por atraso') : null),
+      h('label', {}, 'Plano'), plan, h('label', {}, 'Dia do vencimento (1 a 28)'), dueDay, h('label', {}, 'Dias de tolerância antes de bloquear'), grace,
+      h('label', {}, 'Teste grátis até (opcional)'), trial, h('label', { class: 'check' }, auto, 'Bloquear sozinho quando passar da tolerância'), error,
+      h('div', { class: 'row' }, save),
+      h('h2', { class: 'spaced' }, 'Cobranças'), detail.pixConfigured ? null : h('p', { class: 'muted' }, 'Configure seu Pix (botão "Meu Pix" na tela principal) para ter o "copia e cola" em cada cobrança.'),
+      detail.invoices.length ? detail.invoices.map(invoiceCard) : h('p', { class: 'muted' }, 'Nenhuma cobrança ainda. Elas são criadas sozinhas 7 dias antes de cada vencimento, ou por aqui.'),
+      h('div', { class: 'row' }, h('button', { onclick: newInvoice }, 'Nova cobrança'), h('button', { onclick: () => dlg.remove() }, 'Fechar')));
+    document.body.append(dlg); dlg.showModal();
+  }
+
+  function billingLine(c) {
+    const b = c.billing;
+    if (!b) return null;
+    return h('div', { class: 'billrow' }, h('span', { class: 'pill ' + b.state.code }, stateText(b.state)), b.planName ? h('span', {}, b.planName + ' · ' + money(b.priceCents) + '/mês · vence dia ' + b.dueDay) : h('span', {}, 'Escolha um plano em "Cobrança"'), b.billingBlocked ? h('span', {}, 'Bloqueada por atraso') : null);
   }
 
   function companyCard(c) {
     const stats = c.stats;
     const actions = [
-      h('button', { onclick: () => copy(siteLink(c)) }, 'Copiar link'),
-      h('a', { class: 'btn', href: siteLink(c), target: '_blank', rel: 'noopener noreferrer', style: 'text-decoration:none;display:inline-flex;align-items:center' }, 'Abrir site'),
+      h('button', { onclick: () => copy(siteLink(c), 'Link copiado') }, 'Copiar link'),
+      h('a', { class: 'btn', href: siteLink(c), target: '_blank', rel: 'noopener noreferrer' }, 'Abrir site'),
+      !c.is_principal && (c.status === 'active' || c.status === 'suspended') && h('button', { onclick: () => showBilling(c).catch(e => toast(e.message)) }, 'Cobrança'),
       h('button', { onclick: () => dialog({ title: 'Renomear empresa', fields: [{ name: 'name', label: 'Nome da empresa', value: c.name, minlength: 2, maxlength: 80 }], submit: 'Salvar', onSubmit: async v => { await api('/companies/' + c.slug, { method: 'PATCH', body: { name: v.name } }); await load(); toast('Nome atualizado'); } }) }, 'Renomear'),
       (c.status === 'active' || c.status === 'suspended') && h('button', { onclick: () => dialog({ title: 'Nova senha do administrador', intro: 'Define a senha de ' + c.name + '. Quem estiver logado como administrador será desconectado.', fields: [{ name: 'password', label: 'Nova senha (mínimo 8 caracteres)', type: 'password', minlength: 8, maxlength: 200 }], submit: 'Trocar senha', onSubmit: async v => { await api('/companies/' + c.slug + '/admin', { method: 'POST', body: { password: v.password } }); toast('Senha trocada'); } }) }, 'Senha do admin')
     ];
@@ -118,15 +226,22 @@ const SCRIPT = `
     return h('section', { class: 'company' },
       h('div', { class: 'top' }, h('div', {}, h('h2', {}, c.name), h('div', { class: 'muted' }, c.is_principal ? 'Empresa principal · ' + c.slug : c.slug)), h('span', { class: 'badge ' + (c.status === 'active' || c.status === 'suspended' ? c.status : 'other') }, statusText[c.status] || c.status)),
       h('div', { class: 'meta' }, h('span', {}, 'Criada em ' + day(c.created_at)), stats ? [h('span', {}, 'Clientes: ' + stats.clients), h('span', {}, 'Serviços: ' + stats.services), h('span', {}, 'Funcionários: ' + stats.employees), h('span', {}, 'Última alteração: ' + when(stats.updatedAt))] : h('span', {}, 'Sem dados ainda')),
+      billingLine(c),
       h('div', { class: 'actions' }, actions.filter(Boolean)));
   }
 
   function renderMain() {
-    const s = data.summary;
+    const s = data.summary, money2 = s.billing;
     app.replaceChildren(
       h('header', {}, h('h1', {}, 'Gestão de empresas'), h('button', { onclick: async () => { try { await api('/logout', { method: 'POST' }); } catch {} forget(); renderLogin(); } }, 'Sair')),
       h('div', { class: 'cards' }, [['Empresas', s.total], ['Ativas', s.active], ['Bloqueadas', s.suspended]].map(([label, value]) => h('div', { class: 'stat' }, h('b', {}, value), h('span', { class: 'muted' }, label)))),
-      h('div', { class: 'bar' }, h('h2', { style: 'margin:0' }, 'Empresas'), h('button', { class: 'primary', onclick: () => dialog({ title: 'Nova empresa', fields: [
+      h('div', { class: 'cards money' }, [['Recebido no mês', money(money2.receivedCents)], ['A receber no mês', money(money2.toReceiveCents)], ['Em atraso' + (money2.overdueCount ? ' (' + money2.overdueCount + ')' : ''), money(money2.overdueCents)]].map(([label, value]) => h('div', { class: 'stat sm' }, h('b', {}, value), h('span', { class: 'muted' }, label)))),
+      h('p', { class: 'muted forecast' }, 'Previsão mensal: ' + money(money2.monthlyForecastCents)),
+      h('div', { class: 'tools' },
+        h('button', { onclick: () => showPlans().catch(e => toast(e.message)) }, 'Planos'),
+        h('button', { onclick: () => showPixSettings().catch(e => toast(e.message)) }, 'Meu Pix'),
+        h('button', { onclick: async event => { event.target.disabled = true; try { const r = await api('/billing/run', { method: 'POST' }); await load(); toast(r.created + ' cobrança(s) criada(s), ' + r.blocked + ' bloqueio(s), ' + r.unblocked + ' liberação(ões)'); } catch (e) { toast(e.message); } event.target.disabled = false; } }, 'Atualizar cobranças')),
+      h('div', { class: 'bar' }, h('h2', { class: 'flat' }, 'Empresas'), h('button', { class: 'primary', onclick: () => dialog({ title: 'Nova empresa', fields: [
         { name: 'name', label: 'Nome da empresa', minlength: 2, maxlength: 80 },
         { name: 'slug', label: 'Endereço curto', minlength: 2, maxlength: 30, pattern: '[a-z0-9][a-z0-9\\\\-]{0,28}[a-z0-9]', hint: 'Letras minúsculas, números e hífen. Vira parte do link e não muda depois.' },
         { name: 'adminUser', label: 'Usuário do administrador', value: 'admin', minlength: 3, maxlength: 40 },

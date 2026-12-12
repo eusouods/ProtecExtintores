@@ -64,7 +64,16 @@ node scripts/criar-empresa.mjs --listar
 
 Cada empresa abre o site pelo link `https://SEU-SITE/?empresa=endereco-da-empresa` (o navegador lembra a escolha). Sem o parâmetro, abre a empresa principal.
 
-Limites atuais: o visual e os textos fixos do site ainda são os da ProtecExtintores (só o nome da empresa e os dados mudam); o app Android nativo continua apontando para a empresa principal; planos e cobrança do aluguel ficam para a próxima etapa.
+**Cobrança do aluguel.** No mesmo painel:
+
+- **Planos:** crie planos com nome e valor mensal (o valor é seu, nada vem pronto). Mudar o valor vale só para as próximas cobranças.
+- **Cobrança de cada empresa** (botão "Cobrança" no cartão da empresa): escolha o plano, o dia do vencimento (1 a 28), os dias de tolerância, o teste grátis e se o sistema deve bloquear sozinho quando atrasar.
+- **Cobranças mensais:** são criadas sozinhas 7 dias antes de cada vencimento (rotina diária do Cloudflare, ou o botão "Atualizar cobranças"), uma por empresa e por mês. Você também pode criar uma avulsa.
+- **Pagamento:** cadastre seu Pix em "Meu Pix" e cada cobrança em aberto ganha o botão "Copiar Pix" (copia e cola já com o valor) para você mandar ao cliente. Quando o dinheiro cair no seu banco, clique em "Marcar como pago".
+- **Atraso:** passada a tolerância, a empresa é **bloqueada sozinha** e **liberada na hora** quando a cobrança atrasada for paga ou cancelada. Bloqueios feitos por você, à mão, nunca são desfeitos pelo sistema. A empresa principal nunca é cobrada nem bloqueada.
+- **Resumo:** recebido no mês, a receber no mês, em atraso e a previsão mensal.
+
+Limites atuais: o visual e os textos fixos do site ainda são os da ProtecExtintores (só o nome da empresa e os dados mudam); o app Android nativo continua apontando para a empresa principal; o pagamento é confirmado por você (não há cobrança automática por provedor de pagamentos); os planos não limitam o uso (funcionários, serviços).
 
 ## Backups
 
@@ -84,6 +93,7 @@ node scripts/test-equipment-registry.mjs
 node scripts/test-backup-retention.mjs
 node scripts/test-multi-company.mjs   # isolamento entre empresas (antes: npm.cmd ci dentro de api-cloudflare)
 node scripts/test-master-panel.mjs     # painel e API de gestão de empresas
+node scripts/test-billing.mjs          # planos, cobranças, bloqueio por atraso e Pix
 ```
 
 `scripts/test-site-navigation.mjs` precisa do Chrome instalado. `scripts/test-offline-api.mjs` usa somente uma API local de testes; não aponte para dados reais.

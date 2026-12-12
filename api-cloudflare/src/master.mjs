@@ -2,6 +2,7 @@
 // Sem esse segredo (ou com menos de 16 caracteres) nada disto existe: toda rota responde "não encontrado".
 import { BASE_COMPANY_ID, baseCompany, buildTenantEnv, ensureCompanies, listCompanies, provisionCompanyTables } from './tenancy.mjs';
 import { panelHeaders, renderPanel } from './master-panel.mjs';
+import { BillingError, billingOverview, cancelInvoice, companyBillingDetail, createInvoice, createPlan, ensureBilling, getSettings, listPlans, markPaid, reconcileCompany, runBilling, saveBilling, saveSettings, updatePlan } from './billing.mjs';
 
 const RESERVED_SLUGS = new Set(['api', 'media', 't', 'master', 'admin', 'www', 'app', 'static', 'site', 'login', 'painel']);
 const SESSION_MS = 30 * 60 * 1000;
@@ -56,11 +57,11 @@ async function statsOf(env, company) {
 }
 
 async function overview(env) {
-  const companies = await listCompanies(env), out = [];
-  for (const c of companies) out.push({ ...c, is_principal: c.id === BASE_COMPANY_ID, stats: await statsOf(env, c) });
-  const summary = { total: out.length, active: 0, suspended: 0, failed: 0 };
+  const companies = await listCompanies(env), billing = await billingOverview(env, companies), out = [];
+  for (const c of companies) out.push({ ...c, is_principal: c.id === BASE_COMPANY_ID, stats: await statsOf(env, c), billing: billing.perCompany.get(c.id) ?? null });
+  const summary = { total: out.length, active: 0, suspended: 0, failed: 0, billing: billing.summary };
   for (const c of out) { if (c.status === 'active') summary.active++; else if (c.status === 'suspended') summary.suspended++; else summary.failed++; }
-  return { summary, siteUrl: env.SITE_URL || 'https://eusouods.github.io/ProtecExtintores/', companies: out };
+  return { summary, today: billing.today, siteUrl: env.SITE_URL || 'https://eusouods.github.io/ProtecExtintores/', companies: out };
 }
 
 const validName = name => name.length >= 2 && name.length <= 80;
@@ -122,6 +123,7 @@ async function updateCompany(request, env, slug) {
   }
   if (!changes.length) return reply({ error: 'Nada para alterar.' }, 400);
   for (const [column, value] of changes) await env.DB.prepare('UPDATE companies SET ' + column + '=? WHERE id=?').bind(value, company.id).run();
+  if (data.status !== undefined) { await ensureBilling(env); await env.DB.prepare('UPDATE company_billing SET billing_blocked=0 WHERE company_id=?').bind(company.id).run(); }
   // O nome também aparece no painel da própria empresa (configurações).
   const name = changes.find(([column]) => column === 'name')?.[1];
   if (name && (company.status === 'active' || company.status === 'suspended')) {
@@ -170,24 +172,67 @@ export async function handleMaster(request, env, deps) {
     return reply({ token: await startSession(env, deps), expiresInSeconds: SESSION_MS / 1000 });
   }
 
-  const route = path.match(/^\/api\/master\/(companies|logout)(?:\/([a-z0-9-]{1,40}))?(?:\/(admin))?$/);
-  if (!route) return notFound();
+  const seg = path.split('/').filter(Boolean).slice(2), [first, second, third] = seg;
+  const slugOk = value => /^[a-z0-9-]{1,40}$/.test(value || ''), idOk = value => /^\d{1,9}$/.test(value || '');
+  if (!first || seg.length > 3) return notFound();
   const denied = await authorize(request, env, deps);
   if (denied) return denied;
-  const [, collection, slug, sub] = route;
+  try { return await dispatch(request, env, deps, method, seg, { slugOk, idOk }); }
+  catch (error) { if (error instanceof BillingError) return reply({ error: error.message }, error.status); throw error; }
+}
 
-  if (collection === 'logout' && method === 'POST' && !slug) {
+async function findCompany(env, slug) {
+  await ensureCompanies(env);
+  return env.DB.prepare('SELECT id,slug,name,status FROM companies WHERE slug=?').bind(slug).first();
+}
+const readBody = request => request.json().catch(() => ({}));
+const wrongMethod = () => reply({ error: 'Método não permitido' }, 405);
+
+async function dispatch(request, env, deps, method, seg, { slugOk, idOk }) {
+  const [first, second, third] = seg;
+  if (first === 'logout' && seg.length === 1) {
+    if (method !== 'POST') return wrongMethod();
     const bearer = (request.headers.get('Authorization') || '').match(/^Bearer\s+([0-9a-f]{64})$/i)?.[1];
     if (bearer) await env.DB.prepare('DELETE FROM master_sessions WHERE token_hash=?').bind(await deps.digest(bearer.toLowerCase())).run();
     return reply({ ok: true });
   }
-  if (collection !== 'companies') return notFound();
-  if (!slug) {
-    if (method === 'GET') return reply(await overview(env));
-    if (method === 'POST') return createCompany(request, env, deps);
-    return reply({ error: 'Método não permitido' }, 405);
+  if (first === 'companies') {
+    if (!second) { if (method === 'GET') return reply(await overview(env)); if (method === 'POST') return createCompany(request, env, deps); return wrongMethod(); }
+    if (!slugOk(second)) return notFound();
+    if (!third) return method === 'PATCH' ? updateCompany(request, env, second) : wrongMethod();
+    if (third === 'admin') return method === 'POST' ? resetAdminPassword(request, env, deps, second) : wrongMethod();
+    if (third === 'billing') {
+      const company = await findCompany(env, second);
+      if (!company) return reply({ error: 'Empresa não encontrada.' }, 404);
+      if (method === 'GET') return reply(await companyBillingDetail(env, company));
+      if (method === 'PUT') { const saved = await saveBilling(env, company.id, await readBody(request)); const change = await reconcileCompany(env, company.id); return reply({ ok: true, billing: saved, change }); }
+      return wrongMethod();
+    }
+    if (third === 'invoices') {
+      if (method !== 'POST') return wrongMethod();
+      const company = await findCompany(env, second);
+      if (!company) return reply({ error: 'Empresa não encontrada.' }, 404);
+      return reply({ ok: true, invoice: await createInvoice(env, company, await readBody(request)) }, 201);
+    }
+    return notFound();
   }
-  if (!sub && method === 'PATCH') return updateCompany(request, env, slug);
-  if (sub === 'admin' && method === 'POST') return resetAdminPassword(request, env, deps, slug);
-  return reply({ error: 'Método não permitido' }, 405);
+  if (first === 'plans') {
+    if (!second) { if (method === 'GET') return reply({ plans: await listPlans(env) }); if (method === 'POST') return reply({ ok: true, plan: await createPlan(env, await readBody(request)) }, 201); return wrongMethod(); }
+    if (!idOk(second) || third) return notFound();
+    return method === 'PATCH' ? reply({ ok: true, plan: await updatePlan(env, Number(second), await readBody(request)) }) : wrongMethod();
+  }
+  if (first === 'invoices' && idOk(second) && (third === 'pay' || third === 'cancel')) {
+    if (method !== 'POST') return wrongMethod();
+    const id = Number(second);
+    const invoice = third === 'pay' ? await markPaid(env, id, await readBody(request)) : await cancelInvoice(env, id);
+    const change = await reconcileCompany(env, invoice.companyId);
+    return reply({ ok: true, invoice, change });
+  }
+  if (first === 'settings' && !second) {
+    if (method === 'GET') return reply(await getSettings(env));
+    if (method === 'PUT') return reply({ ok: true, settings: await saveSettings(env, await readBody(request)) });
+    return wrongMethod();
+  }
+  if (first === 'billing' && second === 'run' && !third) return method === 'POST' ? reply({ ok: true, ...(await runBilling(env)) }) : wrongMethod();
+  return notFound();
 }
