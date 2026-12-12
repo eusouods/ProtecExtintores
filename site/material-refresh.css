@@ -61,3 +61,10 @@ html:root body #dashboard:not(.hidden) :is(h1,h2,h3,strong){color:var(--ui-text)
  html:root body.admin-open #adminTabbar[aria-label] .admin-tab.active,html:root body.admin-open #adminTabbar[aria-label] .admin-tab.active svg{color:var(--ui-action)!important;font-weight:700!important}
  html:root body.admin-open #adminTabbar[aria-label] .admin-tab-pill{background:var(--ui-selected)!important;box-shadow:none!important}
 }
+
+/* Cabeçalho da visão geral. */
+html:root body #dashboard .admin-top-right>.material-profile{display:grid;place-items:center;width:40px;height:40px;flex:none;border:0;border-radius:50%;background:var(--ui-selected);color:var(--ui-action);font-size:12px;font-weight:700;cursor:pointer}
+html:root body #dashboard .admin-top-right>.protec-search-toggle span{display:none}
+html:root body #dashboard .admin-top-right>.mobile-panel-alert{display:inline-flex!important}
+@media(min-width:900px){html:root body #dashboard .admin-top-right>.protec-search-toggle{width:min(280px,24vw)!important;flex:0 1 280px!important;padding:0 12px!important;border-radius:10px!important;background:var(--ui-raised)!important;border-color:var(--ui-border)!important;gap:9px;justify-content:flex-start!important;backdrop-filter:none!important}html:root body #dashboard .admin-top-right>.protec-search-toggle span{display:block;color:var(--ui-muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media(max-width:650px){html:root body #dashboard .admin-top-right>.material-profile{display:none}html:root body #dashboard .admin-top-right>.mobile-panel-alert{display:inline-flex!important}}

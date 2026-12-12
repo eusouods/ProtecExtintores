@@ -102,7 +102,7 @@ function adminHome(host){
  const message=review.length===1?'1 ordem aguarda sua revisão.':review.length?`${review.length} ordens aguardam sua revisão.`:'Acompanhe os atendimentos da equipe.';
  const shortcuts=[['workshop','money','Pó, preços e envios','Estoque e aceite da equipe'],['alerts','review','Alertas da operação','Ver pendências'],['reports','orders','Relatórios','Conferir resultados']];
  host.innerHTML=`<div class="ops-admin-home protec-overview">
-  <header class="ops-hero"><div><h1>Seu dia, organizado.</h1><p>${message}</p></div><button class="btn" type="button" id="opsNewService">${overviewIcon('plus')} Nova ordem</button></header>
+  <header class="ops-hero"><div><h1>Olá, equipe!</h1><p>Gestão de serviços e extintores em um só lugar.</p></div><button class="btn" type="button" id="opsNewService">${overviewIcon('plus')} Nova ordem</button></header>
   <div class="protec-overview-metrics" aria-label="Resumo da operação">
    ${summaryCard('review','Aguardando revisão',review.length,'services')}
    ${summaryCard('work','Em atendimento',active.length,'services')}

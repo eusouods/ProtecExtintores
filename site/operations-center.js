@@ -171,7 +171,7 @@
       alert.setAttribute('aria-label','Alertas');alert.innerHTML=svg('bell');header.querySelector('.admin-top-right')?.prepend(alert);
       const searchToggle=document.createElement('button');searchToggle.type='button';searchToggle.className='protec-search-toggle';
       searchToggle.setAttribute('aria-label','Buscar no painel');searchToggle.setAttribute('aria-controls','adminSearch');searchToggle.setAttribute('aria-expanded','false');
-      searchToggle.innerHTML=svg('search');header.querySelector('.admin-top-right')?.prepend(searchToggle);
+      searchToggle.innerHTML=svg('search')+'<span>Buscar cliente, serviço ou extintor...</span>';header.querySelector('.admin-top-right')?.prepend(searchToggle);
       searchToggle.onclick=()=>{
         if((window.page||'overview')!=='overview')window.go('overview');
         search();
@@ -180,6 +180,7 @@
         searchToggle.setAttribute('aria-expanded',String(!box.hidden));
         if(!box.hidden)box.querySelector('input').focus();
       };
+      const profile=document.createElement('button');profile.type='button';profile.className='material-profile';profile.dataset.go='settings';profile.setAttribute('aria-label','Abrir configurações do perfil');profile.textContent=String(db.settings?.username||'AD').slice(0,2).toUpperCase();header.querySelector('.admin-top-right')?.append(profile);
       const title=document.createElement('span');title.className='mobile-receipts-title';title.textContent='Recebimentos';header.querySelector('.crumb')?.append(title);
     }
     const sidebar = document.querySelector('#dashboard .sidebar');
