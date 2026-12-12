@@ -830,7 +830,14 @@ async function performAdminSync(){
   }catch{/* Retry automatically; the immutable operation remains in the vault. */}finally{adminBusy=false;if(adminPending().some(o=>!adminResults[o.id]?.conflict))adminSchedule(true);else adminRetry=0;}
   await adminRefresh();
  };
- if(navigator.locks)await navigator.locks.request('protec-sync:'+adminAccount,{ifAvailable:true},lock=>lock?work():undefined);else await work();
+ if(navigator.locks){
+  // Outra aba pode estar enviando a mesma fila. Aguarde a liberação em vez
+  // de concluir imediatamente e bloquear indevidamente a criação de acesso.
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+  try{await navigator.locks.request('protec-sync:'+adminAccount,{signal:controller.signal},work);}
+  catch(error){if(error?.name!=='AbortError')throw error;}
+  finally{clearTimeout(timer);}
+ }else await work();
 }
 const staffApi=window.apiCall;
 window.apiCall=async function(path,method='GET',data=null){
