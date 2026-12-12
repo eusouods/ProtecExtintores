@@ -42,6 +42,14 @@ const REFERENCE_PATTERN = /\b(?:(?<!\bDO\s+)UPDATE|FROM|JOIN|INTO|TABLE(?:\s+IF\
 const ON_PATTERN = /\bON\s+"?([A-Za-z_][A-Za-z0-9_]*)"?\s*\(/gi;
 const PRAGMA_PATTERN = /\bPRAGMA\s+([A-Za-z_]+)\s*(?:\(\s*"?([A-Za-z_][A-Za-z0-9_]*)"?\s*\))?/gi;
 
+// Recursos por empresa. Hoje nenhuma empresa tem loja nem área de cliente: o sistema é só para
+// administrador, funcionário e vendedor. Para liberar a loja a uma empresa no futuro, é aqui.
+export const featuresFor = () => ({ customerArea: false });
+const CUSTOMER_PATHS = [/^\/api\/customer(\/|$)/, /^\/api\/public\/(orders|reviews|track)\/?$/];
+export function featureBlocks(company, pathname) {
+  return !featuresFor(company).customerArea && CUSTOMER_PATHS.some(pattern => pattern.test(pathname));
+}
+
 export const companyPrefix = id => Number(id) === BASE_COMPANY_ID ? '' : 't' + Number(id) + '_';
 export const companyMediaPrefix = id => Number(id) === BASE_COMPANY_ID ? '' : 'c' + Number(id) + '/';
 

@@ -73,7 +73,9 @@ Cada empresa abre o site pelo link `https://SEU-SITE/?empresa=endereco-da-empres
 - **Atraso:** passada a tolerância, a empresa é **bloqueada sozinha** e **liberada na hora** quando a cobrança atrasada for paga ou cancelada. Bloqueios feitos por você, à mão, nunca são desfeitos pelo sistema. A empresa principal nunca é cobrada nem bloqueada.
 - **Resumo:** recebido no mês, a receber no mês, em atraso e a previsão mensal.
 
-Limites atuais: o visual e os textos fixos do site ainda são os da ProtecExtintores (só o nome da empresa e os dados mudam); o app Android nativo continua apontando para a empresa principal; o pagamento é confirmado por você (não há cobrança automática por provedor de pagamentos); os planos não limitam o uso (funcionários, serviços).
+**Painel sem identidade e só para equipe.** Nenhuma empresa, inclusive a principal, nasce com nome, logo, CNPJ ou contatos: o site abre direto na entrada de **administrador, funcionário e vendedor**, com o nome neutro "Painel". Não existe loja, área de cliente nem pedido público (a API recusa essas rotas). O dono de cada painel entra em **Configurações** e define o nome e o logo da empresa, que passam a aparecer na tela de entrada e no painel. No menu do administrador não aparecem "Produtos da loja", "Pedidos", "Garantias" e "Avaliações". O nome digitado ao criar a empresa no painel de gestão é só a etiqueta de gestão. Na primeira vez que a API nova recebe uma requisição, o nome e o logo antigos de uma empresa já existente são limpos uma única vez, depois de guardar uma cópia em `backups/antes-identidade-neutra.json` (nunca apagada pela rotina de backups). O logo antigo da Protec está em `extras/`, fora do site, para você enviar de novo em Configurações se quiser.
+
+Limites atuais: o app Android nativo continua apontando para a empresa principal; o pagamento é confirmado por você (não há cobrança automática por provedor de pagamentos); os planos não limitam o uso (funcionários, serviços).
 
 ## Backups
 
@@ -94,9 +96,10 @@ node scripts/test-backup-retention.mjs
 node scripts/test-multi-company.mjs   # isolamento entre empresas (antes: npm.cmd ci dentro de api-cloudflare)
 node scripts/test-master-panel.mjs     # painel e API de gestão de empresas
 node scripts/test-billing.mjs          # planos, cobranças, bloqueio por atraso e Pix
+node scripts/test-identity.mjs         # identidade em branco, limpeza única, logo do dono e rotas de cliente fechadas
 ```
 
-`scripts/test-site-navigation.mjs` precisa do Chrome instalado. `scripts/test-offline-api.mjs` usa somente uma API local de testes; não aponte para dados reais.
+`scripts/test-site-navigation.mjs` precisa do Chrome instalado. `scripts/test-team-only-site.mjs` e `scripts/test-master-panel-ui.mjs` são opcionais e precisam do jsdom (`npm.cmd install --no-save jsdom` dentro de `api-cloudflare`). `scripts/test-offline-api.mjs` usa somente uma API local de testes; não aponte para dados reais.
 
 ## Observação
 

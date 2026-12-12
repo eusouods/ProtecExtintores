@@ -121,9 +121,22 @@ await test('Dados: cada empresa vê só os próprios clientes e o próprio nome'
   assert.deepEqual(await names('', baseToken), ['Cliente da Principal']);
   assert.deepEqual(await names('/t/empresa-b', tokenB), ['Cliente da B']);
   assert.deepEqual(await names('/t/empresa-c', tokenC), ['Cliente da C']);
+  // Todas nascem sem identidade: nome em branco, sem logo (o dono configura depois).
+  for (const [path, token] of [['', baseToken], ['/t/empresa-b', tokenB], ['/t/empresa-c', tokenC]]) {
+    const settings = (await stateOf(path, token)).settings;
+    assert.equal(settings.company, '', 'nome em branco em ' + (path || 'principal')); assert.ok(!settings.logo, 'sem logo');
+  }
+  // Cada dono define a própria identidade e uma não aparece na outra.
+  const setCompany = async (path, token, company) => {
+    const state = await must(call(path + '/api/admin/state', { token })), doc = state.state || state;
+    doc.settings.company = company;
+    await must(call(path + '/api/admin/state', { method: 'PUT', token, body: state.state ? { ...state, state: doc } : doc }));
+  };
+  await setCompany('/t/empresa-b', tokenB, 'Extintores B'); await setCompany('/t/empresa-c', tokenC, 'Extintores C');
   assert.equal((await stateOf('/t/empresa-b', tokenB)).settings.company, 'Extintores B');
   assert.equal((await stateOf('/t/empresa-c', tokenC)).settings.company, 'Extintores C');
-  assert.equal((await stateOf('', baseToken)).settings.company, 'ProtecExtintores');
+  assert.equal((await stateOf('', baseToken)).settings.company, '', 'a principal continua em branco');
+  const pub = await must(call('/t/empresa-b/api/public')); assert.deepEqual(pub.settings, { company: 'Extintores B', logo: '' });
 });
 await test('Dados: tabelas separadas de fato no banco', () => {
   const rows = sql => env.DB.raw.prepare(sql).all();
@@ -176,12 +189,14 @@ await test('Arquivos: listagem da principal não enxerga arquivos das outras (e 
 });
 
 // ── 7. cadastro de clientes da loja e backup/restauração ────────────────────────────────────
-await test('Clientes da loja: conta criada numa empresa não existe na outra', async () => {
+await test('Sem área de cliente: as rotas de cliente e da loja estão fechadas em todas as empresas', async () => {
   const body = { name: 'Joana', email: 'joana@exemplo.com', password: 'Cliente-12345' };
-  await must(call('/t/empresa-b/api/customer/register', { method: 'POST', body }), 201);
-  await must(call('/t/empresa-b/api/customer/login', { method: 'POST', body: { email: body.email, password: body.password } }));
-  await must(call('/api/customer/login', { method: 'POST', body: { email: body.email, password: body.password } }), 401);
-  await must(call('/t/empresa-c/api/customer/login', { method: 'POST', body: { email: body.email, password: body.password } }), 401);
+  for (const path of ['', '/t/empresa-b', '/t/empresa-c', '/t/protec']) {
+    await must(call(path + '/api/customer/register', { method: 'POST', body }), 404);
+    await must(call(path + '/api/customer/login', { method: 'POST', body }), 404);
+    await must(call(path + '/api/public/orders', { method: 'POST', body: {} }), 404);
+    await must(call(path + '/api/public/track', { method: 'POST', body: {} }), 404);
+  }
 });
 await test('Backup diário: uma cópia por empresa ativa, cada uma na própria pasta', async () => {
   await worker.scheduled({}, env, ctx);
@@ -210,18 +225,15 @@ await test('Exportar: o backup de cada empresa traz só as tabelas, linhas e arq
   const mediaB = exportB.snapshot.media.map(m => m.key), mediaBase = exportBase.snapshot.media.map(m => m.key);
   assert.ok(mediaB.length === 1 && mediaBase.length === 1 && mediaB[0] !== mediaBase[0] && mediaB.every(k => !/^c\d+\//.test(k)));
 });
-await test('Reset de uma empresa não toca nas outras (nem nos clientes da loja delas)', async () => {
-  await must(call('/api/customer/register', { method: 'POST', body: { name: 'Cliente Principal', email: 'principal@exemplo.com', password: 'Cliente-12345' } }), 201);
-  await must(call('/t/empresa-c/api/customer/register', { method: 'POST', body: { name: 'Cliente C', email: 'c@exemplo.com', password: 'Cliente-12345' } }), 201);
+await test('Reset de uma empresa não toca nas outras (nem nos acessos da equipe delas)', async () => {
   const exp = await must(data('/t/empresa-b', 'export', tokenB, { method: 'POST', body: {} }));
   await must(data('/t/empresa-b', 'export/finish', tokenB, { method: 'POST', body: { backupId: exp.backupId, databaseHash: exp.databaseHash } }));
   await must(data('/t/empresa-b', 'reset', tokenB, { method: 'POST', body: { currentPassword: 'Senha-B-12345', resetScope: 'clients-services-powder', confirmation: 'RESETAR CLIENTES SERVICOS E PO', backupId: exp.backupId, databaseHash: exp.databaseHash } }));
   assert.deepEqual(await names('/t/empresa-b', tokenB), []);
-  assert.deepEqual((await names('', baseToken)).sort(), ['Cliente Principal', 'Cliente da Principal']);
-  assert.deepEqual((await names('/t/empresa-c', tokenC)).sort(), ['Cliente C', 'Cliente da C']);
-  await must(call('/t/empresa-b/api/customer/login', { method: 'POST', body: { email: 'joana@exemplo.com', password: 'Cliente-12345' } }), 401);
-  await must(call('/api/customer/login', { method: 'POST', body: { email: 'principal@exemplo.com', password: 'Cliente-12345' } }));
-  await must(call('/t/empresa-c/api/customer/login', { method: 'POST', body: { email: 'c@exemplo.com', password: 'Cliente-12345' } }));
+  assert.deepEqual(await names('', baseToken), ['Cliente da Principal']);
+  assert.deepEqual(await names('/t/empresa-c', tokenC), ['Cliente da C']);
+  await must(call('/api/login', { method: 'POST', body: { username: 'maria', password: 'Func-Principal-1' } }));
+  await must(call('/t/empresa-c/api/login', { method: 'POST', body: { username: 'dono-c', password: 'Senha-C-12345' } }));
 });
 await test('Restaurar: o backup da empresa C volta só para a C', async () => {
   const exp = await must(data('/t/empresa-c', 'export', tokenC, { method: 'POST', body: {} }));
@@ -231,11 +243,10 @@ await test('Restaurar: o backup da empresa C volta só para a C', async () => {
   const done = await must(data('/t/empresa-c', 'restore/commit', tokenC, { method: 'POST', body: { jobId: prepared.jobId, currentPassword: 'Senha-C-12345', confirmation: 'RESTAURAR BACKUP' } }));
   assert.equal(done.ok, true);
   const again = await must(call('/t/empresa-c/api/login', { method: 'POST', body: { username: 'dono-c', password: 'Senha-C-12345' } }));
-  assert.deepEqual((await names('/t/empresa-c', again.token)).sort(), ['Cliente C', 'Cliente da C'], 'C voltou ao momento do backup');
-  assert.deepEqual((await names('', baseToken)).sort(), ['Cliente Principal', 'Cliente da Principal'], 'principal intacta');
+  assert.deepEqual(await names('/t/empresa-c', again.token), ['Cliente da C'], 'C voltou ao momento do backup');
+  assert.deepEqual(await names('', baseToken), ['Cliente da Principal'], 'principal intacta');
   assert.deepEqual(await names('/t/empresa-b', tokenB), [], 'B intacta');
-  await must(call('/api/customer/login', { method: 'POST', body: { email: 'principal@exemplo.com', password: 'Cliente-12345' } }));
-  await must(call('/t/empresa-c/api/customer/login', { method: 'POST', body: { email: 'c@exemplo.com', password: 'Cliente-12345' } }));
+  await must(call('/api/login', { method: 'POST', body: { username: 'maria', password: 'Func-Principal-1' } }));
 });
 
 // ── 9. publicar a API antes de aplicar a migração 0006 não pode derrubar a empresa principal ──

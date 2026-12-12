@@ -142,7 +142,7 @@ function mount(role) {
   sidebar.className = 'sidebar team-desktop-sidebar';
   const destinations = tabs[role].filter(([id]) => id !== 'more');
   sidebar.innerHTML =
-    '<div class="brand"><span class="brand-mark"><img class="company-logo" src="./icons/company-logo.png" alt="" width="42" height="42"></span><span>ProtecExtintores</span></div>' +
+    '<div class="brand"><span class="brand-mark"></span><span>' + String(window.db?.settings?.company || 'Painel').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) + '</span></div>' +
     '<nav id="teamDesktopNav" aria-label="Navegação principal da equipe">' +
     destinations.map(([id, label, mark]) => `<button type="button" class="admin-nav-item" data-destination="${id}">${icon(mark)}<span>${label}</span></button>`).join('') +
     '<p class="admin-nav-title">Ações</p>' +
@@ -176,7 +176,7 @@ function sync() {
   if (header && !header.querySelector('[data-team-mobile-title]')) {
     const title = document.createElement('span');
     title.dataset.teamMobileTitle = '';
-    title.innerHTML = '<span class="mobile-team-brand"><img src="./icons/company-logo.png" alt="">ProtecExtintores</span><b></b>';
+    title.innerHTML = '<span class="mobile-team-brand">' + String(window.db?.settings?.company || 'Painel').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) + '</span><b></b>';
     header.prepend(title);
   }
   mount(role);

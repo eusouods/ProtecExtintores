@@ -2,6 +2,16 @@
 
 Este arquivo guarda o diário de versões que antes ficava no README. O guia atual de uso e publicação está em `README.md`.
 
+## Multiempresa — Etapa 4 (sem identidade e só para equipe) (versão 82)
+
+- Todas as empresas, inclusive a principal, ficam sem identidade: sem nome, logo, CNPJ e contatos embutidos. A tela mostra o nome neutro "Painel" até o dono configurar o nome e enviar o logo em Configurações (o logo antigo forçado pelo sistema foi removido). Título da aba, manifesto, ícones e textos do site ficaram neutros; o logo e os ícones antigos da Protec saíram de `site/` (cópia em `extras/`).
+- Sem loja, sem área de cliente e sem pedidos públicos: o site abre direto na entrada de administrador, funcionário e vendedor. As rotas `/api/customer/*` e `/api/public/{orders,reviews,track}` respondem "não disponível" em todas as empresas; `/api/public` devolve só nome e logo. Os itens "Produtos da loja", "Pedidos", "Garantias" e "Avaliações" saem do menu do administrador e as páginas não abrem. Os dados existentes não são apagados.
+- Empresa nova nasce com as mesmas configurações padrão, mas sem nome. O nome dado na gestão é só etiqueta de gestão.
+- Limpeza única da identidade das empresas existentes, com cópia de segurança antes (`backups/antes-identidade-neutra.json`); se a cópia falhar, nada é apagado e a limpeza tenta de novo.
+- A tela de entrada busca o nome e o logo públicos da empresa. Correção: um logo vazio não gera mais imagem quebrada.
+- Versão do site 82 (aparelhos com o app instalado atualizam sozinhos).
+- Novos testes `scripts/test-identity.mjs` e `scripts/test-team-only-site.mjs` (site inteiro no navegador simulado).
+
 ## Multiempresa — Etapa 3 (planos e cobrança do aluguel) (sem número de versão)
 
 - Planos com nome e valor mensal, escolhidos no painel de gestão. Cada empresa tem plano, dia de vencimento (1 a 28), dias de tolerância (0 a 30), teste grátis opcional e a opção de bloquear sozinha por atraso.

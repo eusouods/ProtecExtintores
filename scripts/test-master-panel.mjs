@@ -88,7 +88,7 @@ await test('Nomes estranhos voltam como texto puro na API (a página os mostra c
   const r = await call('/api/master/companies', { bearer: token });
   assert.match(r.headers.get('Content-Type'), /application\/json/); assert.equal(r.data.companies.find(c => c.slug === 'nome-estranho').name, name);
 });
-await test('Renomear: muda na lista e também no painel da própria empresa; valida o nome', async () => {
+await test('Renomear: muda só a etiqueta da gestão; a identidade dentro da empresa continua em branco; valida o nome', async () => {
   await must(call('/api/master/companies/extintores-sul', { method: 'PATCH', bearer: token, body: { name: 'X' } }), 400);
   await must(call('/api/master/companies/extintores-sul', { method: 'PATCH', bearer: token, body: {} }), 400);
   await must(call('/api/master/companies/nao-existe', { method: 'PATCH', bearer: token, body: { name: 'Qualquer' } }), 404);
@@ -96,7 +96,7 @@ await test('Renomear: muda na lista e também no painel da própria empresa; val
   assert.equal(r.company.name, 'Extintores do Sul Ltda');
   const sulToken = (await must(call('/t/extintores-sul/api/login', { method: 'POST', body: { username: 'dono-sul', password: 'Senha-Sul-12345' } }))).token;
   const state = await must(call('/t/extintores-sul/api/admin/state', { bearer: sulToken }));
-  assert.equal((state.state || state).settings.company, 'Extintores do Sul Ltda');
+  assert.equal((state.state || state).settings.company, '', 'o nome da gestão não vira identidade da empresa');
 });
 await test('Bloquear e reativar: bloqueio derruba todo acesso, mantém os dados e a principal é protegida', async () => {
   const sulToken = (await must(call('/t/extintores-sul/api/login', { method: 'POST', body: { username: 'dono-sul', password: 'Senha-Sul-12345' } }))).token;

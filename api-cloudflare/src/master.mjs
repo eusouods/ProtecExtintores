@@ -91,7 +91,7 @@ async function createCompany(request, env, deps) {
     await provisionCompanyTables(tenant);
     const salt = deps.randomHex(16), hash = await deps.passHash(adminPassword, salt);
     const seed = deps.stateSeed(adminUser);
-    seed.settings.company = name;
+    // A identidade (nome, logo, CNPJ) nasce em branco: quem configura é o dono da empresa.
     await tenant.DB.prepare('INSERT OR IGNORE INTO admin_auth(id,username,salt,hash,iterations) VALUES(1,?,?,?,?)').bind(adminUser, salt, hash, deps.iterations).run();
     await tenant.DB.prepare('INSERT OR IGNORE INTO app_state(id,data,updated_at) VALUES(1,?,?)').bind(JSON.stringify(seed), new Date().toISOString()).run();
     await env.DB.prepare("UPDATE companies SET status='active' WHERE id=?").bind(id).run();
@@ -124,15 +124,7 @@ async function updateCompany(request, env, slug) {
   if (!changes.length) return reply({ error: 'Nada para alterar.' }, 400);
   for (const [column, value] of changes) await env.DB.prepare('UPDATE companies SET ' + column + '=? WHERE id=?').bind(value, company.id).run();
   if (data.status !== undefined) { await ensureBilling(env); await env.DB.prepare('UPDATE company_billing SET billing_blocked=0 WHERE company_id=?').bind(company.id).run(); }
-  // O nome também aparece no painel da própria empresa (configurações).
-  const name = changes.find(([column]) => column === 'name')?.[1];
-  if (name && (company.status === 'active' || company.status === 'suspended')) {
-    try {
-      const tenant = buildTenantEnv(env, { ...company, ...(company.id === BASE_COMPANY_ID ? baseCompany(env) : {}), name });
-      const row = await tenant.DB.prepare('SELECT data FROM app_state WHERE id=1').first();
-      if (row) { const state = JSON.parse(row.data); state.settings = state.settings || {}; state.settings.company = name; await tenant.DB.prepare('UPDATE app_state SET data=?,updated_at=? WHERE id=1').bind(JSON.stringify(state), new Date().toISOString()).run(); }
-    } catch (error) { console.error('Nome não propagado para', company.slug, error); }
-  }
+  // O nome daqui é só a etiqueta de gestão: a identidade dentro do painel é configurada pelo dono da empresa.
   const fresh = await env.DB.prepare('SELECT id,slug,name,status,created_at FROM companies WHERE id=?').bind(company.id).first();
   return reply({ ok: true, company: fresh });
 }

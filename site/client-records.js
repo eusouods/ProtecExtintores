@@ -39,7 +39,7 @@
     const printWindow = window.open('', '_blank', 'width=540,height=450');
     if (!printWindow) return window.toast('Permita a abertura da janela para imprimir a etiqueta.');
     printWindow.opener = null;
-    printWindow.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Etiqueta de manutenção</title><style>body{font:14px system-ui;margin:14mm;color:#17253a}article{max-width:85mm;border:1px solid #6a7892;border-radius:3mm;padding:5mm}h1{font-size:17px;margin:4mm 0}strong{font-size:16px}</style><article><small>${esc(db.settings.company || 'ProtecExtintores')}</small><h1>${esc(group.name)}</h1><p>Número de série <strong>${esc(serial)}</strong></p><p>${esc(client.name)}</p></article></html>`);
+    printWindow.document.write(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Etiqueta de manutenção</title><style>body{font:14px system-ui;margin:14mm;color:#17253a}article{max-width:85mm;border:1px solid #6a7892;border-radius:3mm;padding:5mm}h1{font-size:17px;margin:4mm 0}strong{font-size:16px}</style><article><small>${esc(db.settings.company || '')}</small><h1>${esc(group.name)}</h1><p>Número de série <strong>${esc(serial)}</strong></p><p>${esc(client.name)}</p></article></html>`);
     printWindow.document.close();
     printWindow.focus();
     printWindow.print();
