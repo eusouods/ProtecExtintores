@@ -83,6 +83,17 @@ try {
   await send('Page.navigate', { url });
   await until(() => evaluate(() => document.readyState === 'complete' && Boolean(window.protecOfflineLoaded && window.openServiceDetails && window.protecClientView)), 'Módulos do site não iniciaram');
 
+  const offlineCheck = await evaluate(async () => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    try {
+      const response = await window.apiCall('/api/profile', 'POST', {});
+      return { status: response.status, message: (await response.json()).error, adminReady: window.adminOffline.ready };
+    } finally { delete navigator.onLine; }
+  });
+  assert.equal(offlineCheck.status, 503);
+  assert.match(offlineCheck.message, /internet/i);
+  assert.equal(offlineCheck.adminReady, false);
+
   const roles = await evaluate(async () => {
     const original = { modal: window.openModal, save: window.save, render: window.renderPage, toast: window.toast, employees: db.employees, sellers: db.sellers };
     try {

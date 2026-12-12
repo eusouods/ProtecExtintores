@@ -55,7 +55,7 @@ async function hydrate(){
   if(window.sellerPortalState&&profile.role==='seller')window.sellerPortalState.services=services;
   scheduleRender();
 }
-function allowed(){return profile&&!locked&&accountToken===localStorage.getItem(tokenKey)&&(profile.offlineMode==='until-logout'||Date.now()<Date.parse(profile.offlineUntil))}
+function allowed(){return (vault.native()||navigator.onLine)&&profile&&!locked&&accountToken===localStorage.getItem(tokenKey)&&(profile.offlineMode==='until-logout'||Date.now()<Date.parse(profile.offlineUntil))}
 function assertAllowed(){if(!allowed())throw Error(locked?'Desbloqueie o aparelho para continuar.':'O acesso offline venceu. Conecte-se e entre novamente; seus rascunhos estão preservados.')}
 async function prepare(quiet=false){
   if(preparing){const data=await preparing;if(quiet)return data;return prepare(false)}
@@ -88,6 +88,7 @@ function renderAvailability(){
 
 function teamValidationState(list){return {services:structuredClone(list),types:profile.types,settings:profile.settings,costCatalog:profile.costCatalog,registrationCatalog:profile.registrationCatalog,registrationContacts:profile.registrationContacts};}
 async function enqueue(kind,serviceId,payload,basis=null){basis ||= submissionBasis?.serviceId===serviceId?submissionBasis:null;const account=active;return withSerial(async()=>{
+  if(!vault.native()&&!navigator.onLine)throw Error('Esta ação precisa de internet no navegador.');
   assertAllowed();await hydrate();
   if(active!==account || basis?.accountKey&&basis.accountKey!==active)throw Error('A conta mudou. Reabra o registro na conta de origem.');
   if(kind==='media'){const already=ops.find(o=>o.kind==='media'&&o.serviceId===serviceId&&o.payload.itemIndex===payload.itemIndex&&o.payload.part===payload.part&&o.payload.blobKey===payload.blobKey&&!results[o.id]?.discarded);if(already)return already;}
@@ -97,6 +98,15 @@ async function enqueue(kind,serviceId,payload,basis=null){basis ||= submissionBa
   const validation=teamValidationState(services);
   applyOperation(validation,profile.actor,kind==='media'?{...op,payload:{...payload,media:{url:'local:'+op.id,durationSeconds:payload.durationSeconds}}}:op,op.createdAt);
   if(active!==account)throw Error('A conta mudou antes de salvar.');
+  if(!vault.native()){
+   let body,path='/api/offline/sync';
+   if(kind==='media'){path='/api/offline/media';body=new FormData();body.append('operation',JSON.stringify(op));body.append('file',await vault.blobGet(payload.blobKey,payload.mime),payload.name||'video.mp4');}else body=JSON.stringify(op);
+   const response=await network(path,{method:'POST',body}),result=await response.json();
+   if(!response.ok||!result.ok)throw Error(result.error||'Não foi possível confirmar a alteração no servidor.');
+   if(kind==='media')await vault.remove(payload.blobKey).catch(()=>{});
+   if(result.service){const index=services.findIndex(item=>item.id===result.service.id);if(index<0)services.push(result.service);else services[index]=result.service;}
+   await prepare(true);return op;
+  }
   await vault.put(opPrefix()+op.id,op);if(basis)basis.previousId=op.id;await hydrate();scheduleSync();return op;
 })}
 async function deviceId(){let d=await vault.get('device');if(!d){d=crypto.randomUUID();await vault.put('device',d)}return d}
@@ -148,6 +158,7 @@ function render(){
   root.classList.add('offline-enabled');
   if(locked){if(!root.querySelector('[data-offline-locked]')){root.innerHTML='<section class="offline-locked" data-offline-locked><h1>Acesso bloqueado</h1><p>Desbloqueie o aparelho para consultar os serviços.</p><button class="btn" id="offlineUnlock">Desbloquear</button><button class="btn btn-soft" onclick="logout()">Sair da conta</button></section>';root.querySelector('#offlineUnlock').onclick=async()=>{try{await nativeCall('unlock');locked=false;showPortal()}catch(e){notify(e.message)}}}return}
   let bar=root.querySelector('#offlineToolbar');if(!bar){bar=document.createElement('div');bar.id='offlineToolbar';bar.className='sync-control';root.querySelector('.employee-top')?.append(bar)}
+  if(!vault.native())bar.hidden=true;
   const pending=ops.filter(o=>!results[o.id]?.ok&&!results[o.id]?.discarded),videos=pending.filter(o=>o.kind==='media'),errors=pending.filter(o=>results[o.id]?.conflict);
   const label=needsLogin?'Entre novamente para enviar':!allowed()?'Acesso offline vencido':offline||!navigator.onLine?'Sem conexão · salvando no aparelho':syncing||nativeSyncing?nativeKind==='media'?'Enviando vídeos…':'Enviando registros…':pending.length?'Envios pendentes':shellReady?'Tudo atualizado':'Preparando uso offline';
   const transfer=upload||(nativeSyncing?nativeTransfer:null);
@@ -234,6 +245,7 @@ async function showPortal(){if(!profile)return;locked=false;db.settings={...db.s
 const originalLogout=window.logout;
 window.logout=function(){window.closeModal?.();if(vault.native())nativeCall('logout').catch(()=>{});const old=active;if(old){vault.remove('auth:'+old).catch(()=>{});vault.put('active',null).catch(()=>{});if(vault.native())nativeCall('stopSync',{accountKey:old}).catch(()=>{})}active='';profile=null;services=[];ops=[];results={};employeeScope='own';tab='active';query='';upload=null;nativeTransfer=null;lastSyncAt='';originalLogout()};
 window.apiCall=async function(path,method='GET',data=null){
+ if(!vault.native()&&!navigator.onLine)return new Response(JSON.stringify({error:'Conecte-se à internet para usar o painel no navegador.'}),{status:503,headers:{'Content-Type':'application/json'}});
  if(!navigator.onLine&&method!=='GET'&&['/api/profile','/api/employee/settings','/api/seller/settings','/api/team/billing'].includes(path))return new Response(JSON.stringify({error:'Esta ação precisa de internet para validar acesso ou pagamento. Seus serviços continuam disponíveis offline.'}),{status:503,headers:{'Content-Type':'application/json'}});
   if(profile?.role==='employee'&&allowed()&&path==='/api/employee/next-maintenance'&&method==='GET')return reply({services:services.filter(s=>employeeCreatedService(s,profile.actor.id)&&s.nextMaintenanceMonth).map(s=>({id:s.id,code:s.code,clientName:s.clientName,serviceType:s.serviceType,nextMaintenanceMonth:s.nextMaintenanceMonth,closed:s.closed,status:s.status}))});
  if(profile&&allowed()&&path==='/api/profile'&&method==='GET')return reply({username:profile.username});
@@ -275,7 +287,7 @@ window.settings=function(container){previousSettings.apply(this,arguments);if(!v
 const previousServiceTable=window.serviceTable;
 window.serviceTable=function(list){const template=document.createElement('template');template.innerHTML=previousServiceTable.apply(this,arguments);template.content.querySelectorAll('tbody tr').forEach(row=>{const service=list.find(s=>row.innerHTML.includes(s.id));if(service?.pausedAt&&!service.closed&&!service.employeeCompletedAt){const tag=document.createElement('p');tag.className='offline-badge is-pending';tag.textContent='Pausado · '+(service.pauseReason || 'Sem motivo informado');row.querySelector('td:last-child')?.prepend(tag)}});return template.innerHTML};
 window.addEventListener('online',()=>{if(!['employee','seller'].includes(localStorage.getItem(roleKey)))return;offline=false;teamRetry=0;scheduleSync();prepare(true).then(()=>scheduleSync()).catch(()=>scheduleRender())});
-window.addEventListener('offline',()=>{offline=true;scheduleRender()});
+window.addEventListener('offline',()=>{offline=true;if(!vault.native()){document.getElementById('employeePortal')?.classList.add('hidden');window.showLogin?.();notify('Conecte-se à internet para usar o painel no navegador.');}else scheduleRender()});
 window.addEventListener('protec-native-lock',()=>{locked=true;scheduleRender()});
 window.addEventListener('protec-native-unlock',()=>{locked=false;if(profile)showPortal();else initialize()});
 new MutationObserver(()=>{renderAvailability();const root=document.getElementById('employeePortal');if(profile&&root&&!root.classList.contains('hidden')&&(!root.querySelector('#offlineToolbar')||profile.role==='employee'&&!root.querySelector('[data-offline-service]')))scheduleRender()}).observe(document.getElementById('employeePortal'),{childList:true,subtree:true});
@@ -394,7 +406,7 @@ async function registration(role,initialDraft){
     // The order has already been accepted. A failed refresh must not leave the
     // submission open for another POST of the same order.
     try{const fresh=await rawApi('/api/'+role+'/services'),state=await fresh.json();if(fresh.ok){if(role==='employee')window.refreshEmployeeAfterCreate?.(state.services);else{if(window.sellerPortalState)window.sellerPortalState.services=state.services;window.renderSellerServicesList?.();}}}catch{notify('Ordem confirmada. A lista será atualizada quando a conexão voltar.');}
-  }else{await enqueue('create',draft.serviceId,payload);notify('Ordem salva no aparelho. O envio acontece automaticamente.');}
+  }else{await enqueue('create',draft.serviceId,payload);notify(vault.native()?'Ordem salva no aparelho. O envio acontece automaticamente.':'Ordem confirmada no sistema.');}
    await registrationDraftWrites.get(key)?.catch(()=>{});
    await vault.remove(key).catch(()=>{});registrationDraftWrites.delete(key);if(!isAdmin&&!onlineOnly)await vault.remove(onlineDraftKey).catch(()=>{});registered=true;window.dispatchEvent(new Event('protec-draft-changed'));return true;
    }finally{submitting=false;}
@@ -619,6 +631,7 @@ function duration(file){return new Promise((resolve,reject)=>{const video=docume
 let shellPreparing=null,shellReady=false,shellError='';
 const shellVersion='protec-interface-82';
 async function prepareShell(account=''){
+ if(!vault.native())return;
  if(shellPreparing)return shellPreparing;
  if(shellReady&&(await vault.get('shell:'+account))?.version===shellVersion)return;
  shellPreparing=(async()=>{
