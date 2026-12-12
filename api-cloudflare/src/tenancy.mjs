@@ -171,7 +171,7 @@ export function scopedMedia(bucket, keyPrefix) {
   };
 }
 
-export function baseCompany(env) { return { id: BASE_COMPANY_ID, slug: env.DEFAULT_COMPANY_SLUG || DEFAULT_SLUG, name: 'ProtecExtintores', status: 'active' }; }
+export function baseCompany(env) { return { id: BASE_COMPANY_ID, slug: env.DEFAULT_COMPANY_SLUG || DEFAULT_SLUG, name: 'Empresa principal', status: 'active' }; }
 
 // Monta o "env" de uma empresa. É o único lugar que decide qual banco/arquivo ela enxerga.
 export function buildTenantEnv(env, company) {
@@ -240,7 +240,7 @@ export async function resolveCompany(request, env) {
   if (company.status === 'archived') return fail('Esta empresa está arquivada.', 403);
   if (company.status !== 'active') return fail('Empresa indisponível no momento.', 503);
   if (rest === '/' && company.id !== BASE_COMPANY_ID) {
-    const site = env.SITE_URL || 'https://eusouods.github.io/ProtecExtintores/';
+    const site = env.SITE_URL || 'https://painel-extintores.eusouods.workers.dev/';
     return { response: Response.redirect(site + (site.includes('?') ? '&' : '?') + 'empresa=' + company.slug, 302) };
   }
   url.pathname = rest;

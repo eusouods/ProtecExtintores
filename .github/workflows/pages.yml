@@ -1,4 +1,4 @@
-name: Publicar ProtecExtintores no GitHub Pages
+name: Publicar painel no GitHub Pages
 on:
   push:
     branches: [main]

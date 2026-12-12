@@ -1,4 +1,4 @@
-# ProtecExtintores
+# Painel de Extintores
 
 Sistema de manutenção e venda de extintores: site/PWA com painéis (admin, funcionário, vendedor e cliente), API na Cloudflare e app Android nativo para a equipe.
 
@@ -16,7 +16,7 @@ O histórico completo de versões está em [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Publicar o site
 
-Envie as alterações para a branch `main`. O workflow **Publicar ProtecExtintores no GitHub Pages** roda os testes e publica a pasta `site/`. Acompanhe em Actions.
+Envie as alterações para a branch `main`. O workflow **Publicar painel no GitHub Pages** roda os testes e publica a pasta `site/`. Acompanhe em Actions.
 
 ## Publicar a API (Cloudflare)
 
