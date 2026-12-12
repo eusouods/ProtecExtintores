@@ -66,7 +66,6 @@ try {
     const networkFetch = window.fetch;
     window.fetch = (input, options) => {
       const url = new URL(input instanceof Request ? input.url : input, location.href), path = url.pathname;
-      if (path === '/api/public/track') return Promise.resolve(Response.json({ order: { code: url.searchParams.get('code'), kind: 'Manutenção', status: 'Recebido' } }));
       if (path.startsWith('/api/')) return Promise.resolve(Response.json({ counts: {}, services: [], balanceCents: 0 }));
       return networkFetch(input, options);
     };` });
@@ -75,21 +74,17 @@ try {
   await send('Page.navigate', { url });
   await until(() => evaluate(() => document.readyState === 'complete' && Boolean(window.protecOfflineLoaded && window.openServiceDetails && window.protecClientView)), 'Módulos do site não iniciaram');
 
-  await evaluate(() => {
-    const prior = window.apiCall;
-    window.apiCall = (path, ...args) => {
-      const url = new URL(path, location.href);
-      if (url.pathname === '/api/public/track') return Promise.resolve(Response.json({ order: { code: url.searchParams.get('code'), kind: 'Manutenção', status: 'Recebido' } }));
-      return prior(path, ...args);
-    };
-  });
-  await evaluate(() => window.openPublicTracking('FS-DEMO'));
-  const visibleTracking = () => evaluate(() => {
-    const tracking = document.getElementById('publicTracking'), code = document.getElementById('trackCode').value;
-    return { code, shown: tracking.getClientRects().length, content: tracking.textContent, active: document.getElementById('acompanhar').className };
-  });
-  try { await until(async () => { const state = await visibleTracking(); return state.code.startsWith('FS-') && state.shown && state.content.includes(state.code); }, 'O botão não abriu o rastreio'); }
-  catch (error) { console.error(await visibleTracking()); throw error; }
+  // Sem loja nem área de cliente: o site abre direto na entrada da equipe, com o nome neutro e sem logo.
+  const entry = () => evaluate(() => ({
+    login: Boolean(document.getElementById('login')?.getClientRects().length),
+    store: Boolean(document.getElementById('store')?.getClientRects().length),
+    brand: document.getElementById('loginBrand').textContent,
+    title: document.title,
+    logos: document.querySelectorAll('img.company-logo').length
+  }));
+  try { await until(async () => (await entry()).login, 'O site não abriu na entrada da equipe'); }
+  catch (error) { console.error(await entry()); throw error; }
+  assert.deepEqual(await entry(), { login: true, store: false, brand: 'Painel', title: 'Painel', logos: 0 });
 
   await evaluate(() => {
     localStorage.setItem('protecextintores_role', 'admin');

@@ -11,6 +11,7 @@ Este arquivo guarda o diário de versões que antes ficava no README. O guia atu
 - A tela de entrada busca o nome e o logo públicos da empresa. Correção: um logo vazio não gera mais imagem quebrada.
 - Versão do site 82 (aparelhos com o app instalado atualizam sozinhos).
 - Novos testes `scripts/test-identity.mjs` e `scripts/test-team-only-site.mjs` (site inteiro no navegador simulado).
+- `scripts/test-site-navigation.mjs` (o teste com Chrome do GitHub) deixou de abrir o rastreio público do cliente e passou a conferir a entrada da equipe: sem loja, nome neutro "Painel" e sem logo.
 
 ## Multiempresa — Etapa 3 (planos e cobrança do aluguel) (sem número de versão)
 
