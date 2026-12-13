@@ -241,8 +241,8 @@ internal fun ServiceSelections(order: JSONObject) {
     val fields = listOf("plannedParts", "soldExtinguishers", "hydrantHoses", "complementaryServices")
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (field in fields) {
-        val values = order.optJSONArray(field).objects()
-        if (values.isEmpty()) continue
+            val values = order.optJSONArray(field).objects()
+            if (values.isEmpty()) continue
             CardBox {
                 Text(registrationLabel(field), fontWeight = FontWeight.ExtraBold)
                 for (value in values) {
