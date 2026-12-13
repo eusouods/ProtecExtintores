@@ -38,6 +38,8 @@ internal class RegistrationDraftStore(context: Context) {
 
     fun clear(account: String): Boolean = preferences.edit().remove(account).commit()
 
+    fun keys(prefix: String): List<String> = preferences.all.keys.filter { it.startsWith(prefix) }.sorted()
+
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(keyAlias, null) as? SecretKey)?.let { return it }

@@ -88,6 +88,11 @@ private fun RegistrationContent(vm: AppVm) {
         Column(Modifier.fillMaxSize()) {
             RegistrationHeader(vm)
             PanelList {
+                if (vm.registrationQueueStatus.isNotEmpty()) item { Text(vm.registrationQueueStatus) }
+                if (vm.registrationQueueError.isNotEmpty()) item {
+                    Text("Envio recusado: ${vm.registrationQueueError}")
+                    PrimaryButton("Tentar sincronizar novamente") { vm.retryRegistrationConflicts() }
+                }
                 item {
                     Text(vm.registrationError.ifEmpty { "Carregando opções do sistema…" })
                     if (!vm.busy) PrimaryButton("Carregar catálogo") { vm.loadRegistration() }
@@ -100,6 +105,7 @@ private fun RegistrationContent(vm: AppVm) {
         Column(Modifier.fillMaxSize()) {
             RegistrationHeader(vm)
             PanelList {
+                if (vm.registrationQueueStatus.isNotEmpty()) item { Text(vm.registrationQueueStatus) }
                 item {
                     PanelIntro("", "Verificar envio", "A ordem está guardada neste aparelho. Verifique o envio antes de registrar outra.")
                 }
@@ -156,6 +162,12 @@ private fun RegistrationForm(vm: AppVm, catalog: RegistrationCatalog, draft: JSO
         val distance = with(LocalDensity.current) { 18.dp.roundToPx() }
         Column(Modifier.fillMaxSize()) {
             if (showHeader) RegistrationHeader(vm)
+            if (!short && vm.registrationQueueStatus.isNotEmpty()) Text(vm.registrationQueueStatus,
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
+            if (!short && vm.registrationQueueError.isNotEmpty()) {
+                Text("Envio recusado: ${vm.registrationQueueError}", Modifier.padding(horizontal = 16.dp))
+                PrimaryButton("Tentar sincronizar novamente") { vm.retryRegistrationConflicts() }
+            }
             if (!short) RegistrationSteps(step, !vm.busy, showStepLabels, vm::registrationStep)
             else if (showHeader) Text("Etapa ${step + 1} de ${steps.size} · ${steps[step]}",
                 Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), style = MaterialTheme.typography.labelMedium)

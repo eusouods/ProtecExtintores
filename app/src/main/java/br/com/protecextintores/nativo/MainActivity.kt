@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
     private val vm: AppVm by viewModels()
     private var unlocked by mutableStateOf(false)
     private var authenticationPending = false
+    private var prompted = false
     private val deviceUnlock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         authenticationPending = false
         unlocked = result.resultCode == Activity.RESULT_OK
@@ -93,7 +94,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!authenticationPending) unlocked = false
+        if (!authenticationPending) { unlocked = false; prompted = false }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!unlocked && !authenticationPending && !prompted) {
+            prompted = true
+            unlockApp()
+        }
     }
 
     private fun record(key: String) {

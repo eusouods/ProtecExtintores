@@ -105,7 +105,8 @@ async function enqueue(kind,serviceId,payload,basis=null){basis ||= submissionBa
    if(!response.ok||!result.ok)throw Error(result.error||'Não foi possível confirmar a alteração no servidor.');
    if(kind==='media')await vault.remove(payload.blobKey).catch(()=>{});
    if(result.service){const index=services.findIndex(item=>item.id===result.service.id);if(index<0)services.push(result.service);else services[index]=result.service;}
-   await prepare(true);return op;
+   try{await prepare(true);}catch{notify('Alteração confirmada. A lista será atualizada quando a conexão voltar.');}
+   return op;
   }
   await vault.put(opPrefix()+op.id,op);if(basis)basis.previousId=op.id;await hydrate();scheduleSync();return op;
 })}

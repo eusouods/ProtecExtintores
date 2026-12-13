@@ -52,6 +52,10 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         private set
     internal var registrationSaved by mutableStateOf(false)
         private set
+    internal var registrationQueueStatus by mutableStateOf("")
+        private set
+    internal var registrationQueueError by mutableStateOf("")
+        private set
 
     private val drafts = RegistrationDraftStore(app)
     private val draftLock = Mutex()
@@ -63,6 +67,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     init {
         val token = Store.token
+        if (token.isNotBlank()) scheduleRegistrationSync(app)
         val saved = Store.profile
         if (token.isNotEmpty() && saved.isNotEmpty()) {
             try {
@@ -155,6 +160,18 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                     }
                     else -> { Store.clearSession(); message = "Esta conta não possui um painel de equipe." }
                 }
+                if (Store.token.isNotBlank()) {
+                    val currentToken = Store.token
+                    val admin = portalRole == "admin"
+                    viewModelScope.launch {
+                        val path = if (admin) "/api/offline/admin/registration-catalog" else "/api/offline/bootstrap"
+                        val result = Api.teamSection(currentToken, path)
+                        if (result.ok && currentToken == Store.token && RegistrationCatalog(result.json).account.isNotBlank()) {
+                            runCatching { withContext(Dispatchers.IO) { draftLock.withLock { drafts.write("catalog:" + registrationTokenKey(currentToken), result.json) } } }
+                            scheduleRegistrationSync(getApplication())
+                        }
+                    }
+                }
             } finally {
                 busy = false
             }
@@ -187,7 +204,50 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         registrationSaved = false
         registrationAccount = ""
         screen = Screen.Registration(parent)
+        refreshRegistrationQueue()
         loadRegistration()
+    }
+
+    private fun refreshRegistrationQueue() {
+        val token = Store.token
+        val account = registrationAccount
+        if (token.isBlank() || account.isBlank()) { registrationQueueStatus = ""; return }
+        viewModelScope.launch {
+            val counts = withContext(Dispatchers.IO) {
+                draftLock.withLock {
+                    val keys = drafts.keys("queue:" + registrationAccountKey(account) + ":")
+                    val conflicts = keys.mapNotNull { key -> runCatching { drafts.read(key) }.getOrNull()?.takeIf { it.optBoolean("conflict") } }
+                    Triple(keys.size, conflicts.size, conflicts.firstOrNull()?.optString("error").orEmpty())
+                }
+            }
+            if (Store.token == token) registrationQueueStatus = when {
+                counts.second > 0 -> "${counts.first} ordem(ns) pendente(s), ${counts.second} precisa(m) de revisão."
+                counts.first > 0 -> "${counts.first} ordem(ns) aguardando envio."
+                else -> "Nenhuma ordem aguardando envio."
+            }
+            if (Store.token == token) registrationQueueError = counts.third
+        }
+    }
+
+    internal fun retryRegistrationConflicts() {
+        val account = registrationAccount
+        if (account.isBlank()) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                draftLock.withLock {
+                    for (key in drafts.keys("queue:" + registrationAccountKey(account) + ":")) {
+                        val item = runCatching { drafts.read(key) }.getOrNull() ?: continue
+                        if (item.optBoolean("conflict")) {
+                            item.remove("conflict")
+                            item.remove("error")
+                            drafts.write(key, item)
+                        }
+                    }
+                }
+            }
+            scheduleRegistrationSync(getApplication())
+            refreshRegistrationQueue()
+        }
     }
 
     fun loadRegistration() {
@@ -206,13 +266,18 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                     logout("Sessão expirada. Entre de novo.")
                     return@launch
                 }
-                val catalog = RegistrationCatalog(response.json)
-                if (!response.ok || catalog.account.isBlank() || catalog.data.optInt("version") < 8) {
+                val catalogKey = "catalog:" + registrationTokenKey(token)
+                val catalogData = if (response.ok) response.json else if (response.code == 0) {
+                    withContext(Dispatchers.IO) { draftLock.withLock { drafts.read(catalogKey) } } ?: response.json
+                } else response.json
+                val catalog = RegistrationCatalog(catalogData)
+                if ((!response.ok && response.code != 0) || catalog.account.isBlank() || catalog.data.optInt("version") < 8) {
                     registrationError = if (admin && response.code == 404) {
                         "Atualize a API da Protec para registrar ordens como administrador pelo app."
                     } else response.error.ifEmpty { "Catálogo indisponível. Confira a conexão e tente novamente." }
                     return@launch
                 }
+                if (response.ok) runCatching { withContext(Dispatchers.IO) { draftLock.withLock { drafts.write(catalogKey, catalogData) } } }
                 if (registrationAccount != catalog.account) {
                     val saved = runCatching { withContext(Dispatchers.IO) { draftLock.withLock { drafts.read(catalog.account) } } }
                     if (token != Store.token || screen != registration) return@launch
@@ -226,6 +291,8 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                 registrationAccount = catalog.account
                 registrationError = ""
                 registrationCatalog = catalog
+                refreshRegistrationQueue()
+                if (response.ok) scheduleRegistrationSync(getApplication())
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -350,6 +417,24 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                         screen = Screen.Portal
                         refreshPortal(silent = true)
                     }
+                } else if (response.code == 0) {
+                    val operationId = JSONObject(operation).str("id")
+                    val queueKey = "queue:" + registrationAccountKey(account) + ":" + operationId
+                    val saved = withContext(Dispatchers.IO) {
+                        draftLock.withLock {
+                            drafts.write(queueKey, JSONObject().put("operation", operation).put("admin", admin)) && drafts.clear(account)
+                        }
+                    }
+                    if (!saved) {
+                        registrationError = "Não foi possível guardar a ordem para envio. O rascunho foi preservado."
+                        return@launch
+                    }
+                    scheduleRegistrationSync(getApplication())
+                    refreshRegistrationQueue()
+                    registrationDraft = newRegistrationDraft()
+                    registrationCatalog = null
+                    message = "Ordem salva no aparelho. Será enviada quando houver internet."
+                    screen = registration.parent
                 } else if (response.code in 400..499 && !response.json.optBoolean("retry")) {
                     val editable = JSONObject(draft.toString()).apply { remove("pendingOperation") }
                     if (persistRegistration(account, editable)) registrationDraft = editable
