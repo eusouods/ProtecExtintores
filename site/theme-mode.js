@@ -10,19 +10,35 @@
   try { savedMode = validMode(localStorage.getItem(key)); } catch {}
   let mode = savedMode ?? defaultMode();
   let themeTransitionRunning = false;
+  let colorTransitionTimer = null;
 
-  function setMode(nextMode) {
+  function setMode(nextMode, smooth = false) {
     mode = nextMode;
     savedMode = mode;
     try { localStorage.setItem(key, savedMode); } catch {}
-    apply();
+    apply(smooth);
+  }
+
+  function transitionColors(nextMode) {
+    const root = document.documentElement;
+    clearTimeout(colorTransitionTimer);
+    root.classList.remove('theme-changing');
+    root.classList.add('theme-color-transition');
+    // Establish the current colors before changing the theme attribute.
+    void getComputedStyle(root).color;
+    setMode(nextMode, true);
+    colorTransitionTimer = setTimeout(() => {
+      root.classList.remove('theme-color-transition');
+      colorTransitionTimer = null;
+    }, 350);
   }
 
   function toggleFrom(button) {
     if (themeTransitionRunning) return;
     const nextMode = mode === 'dark' ? 'light' : 'dark';
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!document.startViewTransition || reduce || !button?.getBoundingClientRect) return setMode(nextMode);
+    if (reduce) return setMode(nextMode);
+    if (typeof document.startViewTransition !== 'function' || !button?.getBoundingClientRect) return transitionColors(nextMode);
     const rect = button.getBoundingClientRect();
     const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
     const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
@@ -33,13 +49,22 @@
     root.classList.add(nextMode === 'light' ? 'theme-reveal-expanding' : 'theme-reveal-contracting');
     themeTransitionRunning = true;
     button.setAttribute('aria-busy', 'true');
-    const transition = document.startViewTransition(() => setMode(nextMode));
-    transition.finished.finally(() => {
+    const cleanup = () => {
       themeTransitionRunning = false;
       button.removeAttribute('aria-busy');
       root.classList.remove('theme-reveal-expanding', 'theme-reveal-contracting');
       root.style.removeProperty('--theme-reveal-x'); root.style.removeProperty('--theme-reveal-y'); root.style.removeProperty('--theme-reveal-radius');
-    });
+    };
+    try {
+      const transition = document.startViewTransition(() => setMode(nextMode));
+      Promise.resolve(transition.finished).then(cleanup, () => {
+        cleanup();
+        if (mode !== nextMode) transitionColors(nextMode);
+      });
+    } catch {
+      cleanup();
+      transitionColors(nextMode);
+    }
   }
 
   function host() {
@@ -61,8 +86,8 @@
     return document.body;
   }
 
-  function apply() {
-    if(document.documentElement.dataset.theme!==mode){document.documentElement.classList.add('theme-changing');document.documentElement.dataset.theme = mode;requestAnimationFrame(()=>requestAnimationFrame(()=>document.documentElement.classList.remove('theme-changing')));}
+  function apply(smooth = false) {
+    if(document.documentElement.dataset.theme!==mode){if(!smooth)document.documentElement.classList.add('theme-changing');document.documentElement.dataset.theme = mode;if(!smooth)requestAnimationFrame(()=>requestAnimationFrame(()=>document.documentElement.classList.remove('theme-changing')));}
     document.documentElement.style.colorScheme=mode;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = mode === 'dark' ? '#1b1e23' : '#edf2fa';

@@ -1,6 +1,10 @@
 /* Identidade Protec: azul-marinho, superfícies neutras e avisos em âmbar. */
 @layer protecNeutral {
 html.theme-changing *,html.theme-changing *::before,html.theme-changing *::after{transition:none!important}
+@media(prefers-reduced-motion:no-preference){
+html.theme-color-transition,html.theme-color-transition *,html.theme-color-transition *::before,html.theme-color-transition *::after{
+  transition:background-color 280ms cubic-bezier(.2,0,0,1),color 280ms cubic-bezier(.2,0,0,1),border-color 280ms cubic-bezier(.2,0,0,1),fill 280ms cubic-bezier(.2,0,0,1),stroke 280ms cubic-bezier(.2,0,0,1),box-shadow 280ms cubic-bezier(.2,0,0,1)!important;
+}}
 html.theme-reveal-expanding::view-transition-old(root),html.theme-reveal-contracting::view-transition-new(root){animation:none}
 html.theme-reveal-expanding::view-transition-new(root){animation:theme-reveal-expand 680ms cubic-bezier(.16,1,.3,1) both}
 html.theme-reveal-contracting::view-transition-old(root){animation:theme-reveal-contract 600ms cubic-bezier(.7,0,.84,0) both;z-index:1}

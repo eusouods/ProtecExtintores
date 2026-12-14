@@ -225,6 +225,13 @@
   function showSessionRestoreError(panelError=false){
     if(window.adminOffline?.ready){window.adminOffline.show();return;}
     if(window.offlineServices?.ready && document.querySelector('#employeePortal:not(.hidden)'))return;
+    // The team-only site hides the public store, so a failed restore must not
+    // leave that hidden view as the only page beneath the recovery notice.
+    // Keep an already verified open panel; otherwise reveal the original login
+    // directly, without resetting the session or cancelling the retry timer.
+    const openPanel=document.querySelector('#dashboard:not(.hidden),#employeePortal:not(.hidden)');
+    const verifiedPanel=Boolean(openPanel && verifiedToken && verifiedToken===localStorage.getItem(tokenKey));
+    if(!verifiedPanel && document.getElementById('login').classList.contains('hidden'))originalShowLogin();
     let notice=document.getElementById('sessionRestoreNotice');
     if(!notice){
       notice=document.createElement('div');notice.id='sessionRestoreNotice';
