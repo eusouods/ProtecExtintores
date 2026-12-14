@@ -34,9 +34,23 @@ form.login{max-width:440px;margin:clamp(36px,12vh,120px) auto 0;background:var(-
 :is(input,select,button,a):focus-visible{outline:3px solid var(--gold);outline-offset:3px}.hint{color:var(--muted);font-size:.8rem;margin-top:5px}.error{color:var(--bad);margin:12px 0 0;min-height:1.2em}
 dialog{border:1px solid var(--line);border-radius:28px;background:var(--card);color:var(--text);padding:clamp(22px,3vw,30px);width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 24px 70px rgba(0,0,0,.22)}dialog::backdrop{background:rgba(0,0,0,.58)}dialog[open]{animation:dialog-in .22s var(--ease) both}@keyframes dialog-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 .row{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);border-radius:14px;padding:12px 18px;font-weight:650;max-width:calc(100vw - 32px);z-index:10}
+@media(prefers-reduced-motion:no-preference){
+html.theme-color-transition,html.theme-color-transition *,html.theme-color-transition *::before,html.theme-color-transition *::after{transition:background-color 280ms cubic-bezier(.2,0,0,1),color 280ms cubic-bezier(.2,0,0,1),border-color 280ms cubic-bezier(.2,0,0,1),fill 280ms cubic-bezier(.2,0,0,1),stroke 280ms cubic-bezier(.2,0,0,1),box-shadow 280ms cubic-bezier(.2,0,0,1)!important}
+html.theme-reveal-expanding::view-transition-old(root),html.theme-reveal-contracting::view-transition-new(root){animation:none}
+html.theme-reveal-expanding::view-transition-new(root){animation:theme-reveal-expand 680ms cubic-bezier(.16,1,.3,1) both}
+html.theme-reveal-contracting::view-transition-old(root){animation:theme-reveal-contract 600ms cubic-bezier(.7,0,.84,0) both;z-index:1}
+}
+@keyframes theme-reveal-expand{0%{clip-path:circle(0 at var(--theme-reveal-x) var(--theme-reveal-y));filter:brightness(.97);opacity:.84}20%{opacity:1}100%{clip-path:circle(var(--theme-reveal-radius) at var(--theme-reveal-x) var(--theme-reveal-y));filter:brightness(1);opacity:1}}
+@keyframes theme-reveal-contract{0%{clip-path:circle(var(--theme-reveal-radius) at var(--theme-reveal-x) var(--theme-reveal-y));filter:brightness(1);opacity:1}76%{opacity:1}100%{clip-path:circle(0 at var(--theme-reveal-x) var(--theme-reveal-y));filter:brightness(.96);opacity:.84}}
 @media(max-width:620px){header{align-items:flex-start}.header-actions{flex:none}.cards,.cards.money{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cards>.stat:last-child:nth-child(odd){grid-column:1/-1}.stat{min-height:96px;padding:16px}.stat b{font-size:1.5rem}.cards.money .stat b{font-size:1.15rem}.company .top{flex-wrap:wrap}.actions>*{flex:1 1 auto}.bar .primary{flex:none}.tools>*{flex:1 1 auto}}
 @media(max-width:360px){header{flex-wrap:wrap}.header-actions{margin-left:auto}.bar .primary{width:100%}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}button:active:not(:disabled),.btn:active{transform:none}}
+@media(prefers-reduced-motion:reduce){
+html[data-theme-animation=on].theme-color-transition,html[data-theme-animation=on].theme-color-transition *,html[data-theme-animation=on].theme-color-transition *::before,html[data-theme-animation=on].theme-color-transition *::after{transition:background-color 280ms cubic-bezier(.2,0,0,1),color 280ms cubic-bezier(.2,0,0,1),border-color 280ms cubic-bezier(.2,0,0,1),fill 280ms cubic-bezier(.2,0,0,1),stroke 280ms cubic-bezier(.2,0,0,1),box-shadow 280ms cubic-bezier(.2,0,0,1)!important}
+html[data-theme-animation=on].theme-reveal-expanding::view-transition-old(root),html[data-theme-animation=on].theme-reveal-contracting::view-transition-new(root){animation:none}
+html[data-theme-animation=on].theme-reveal-expanding::view-transition-new(root){animation:theme-reveal-expand 680ms cubic-bezier(.16,1,.3,1) both}
+html[data-theme-animation=on].theme-reveal-contracting::view-transition-old(root){animation:theme-reveal-contract 600ms cubic-bezier(.7,0,.84,0) both;z-index:1}
+}
 `;
 
 const SCRIPT = `
@@ -58,6 +72,15 @@ const SCRIPT = `
     return el;
   };
   const themeKey = 'protec-theme-mode';
+  const motionKey = 'protec-theme-animation';
+  const motionChoice = new URLSearchParams(window.location.search).get('animacao-tema');
+  let motionEnabled = motionChoice === 'ativada';
+  try {
+    if (motionChoice === 'ativada') localStorage.setItem(motionKey, 'on');
+    else if (motionChoice === 'padrao') localStorage.removeItem(motionKey);
+    else motionEnabled = localStorage.getItem(motionKey) === 'on';
+  } catch {}
+  if (motionEnabled) document.documentElement.dataset.themeAnimation = 'on';
   let savedTheme = null;
   try { savedTheme = localStorage.getItem(themeKey); } catch {}
   const systemTheme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -71,14 +94,57 @@ const SCRIPT = `
     });
   }
   applyTheme(savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : systemTheme);
+  let themeTransitionRunning = false;
+  let colorTransitionTimer = null;
+  function setTheme(theme) {
+    try { localStorage.setItem(themeKey, theme); } catch {}
+    applyTheme(theme);
+  }
+  function transitionColors(theme) {
+    const root = document.documentElement;
+    clearTimeout(colorTransitionTimer);
+    root.classList.add('theme-color-transition');
+    void window.getComputedStyle(root).color;
+    setTheme(theme);
+    colorTransitionTimer = setTimeout(() => { root.classList.remove('theme-color-transition'); colorTransitionTimer = null; }, 350);
+  }
+  function toggleTheme(button) {
+    if (themeTransitionRunning) return;
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    const reduced = !motionEnabled && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) { setTheme(next); return; }
+    if (typeof document.startViewTransition !== 'function' || !button.getBoundingClientRect) { transitionColors(next); return; }
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    const root = document.documentElement;
+    root.style.setProperty('--theme-reveal-x', x + 'px');
+    root.style.setProperty('--theme-reveal-y', y + 'px');
+    root.style.setProperty('--theme-reveal-radius', radius + 'px');
+    root.classList.add(next === 'light' ? 'theme-reveal-expanding' : 'theme-reveal-contracting');
+    themeTransitionRunning = true;
+    button.setAttribute('aria-busy', 'true');
+    const cleanup = () => {
+      themeTransitionRunning = false;
+      button.removeAttribute('aria-busy');
+      root.classList.remove('theme-reveal-expanding', 'theme-reveal-contracting');
+      root.style.removeProperty('--theme-reveal-x'); root.style.removeProperty('--theme-reveal-y'); root.style.removeProperty('--theme-reveal-radius');
+    };
+    try {
+      const transition = document.startViewTransition(() => setTheme(next));
+      Promise.resolve(transition.finished).then(cleanup, () => {
+        cleanup();
+        if (document.documentElement.dataset.theme !== next) transitionColors(next);
+      });
+    } catch {
+      cleanup();
+      if (document.documentElement.dataset.theme !== next) transitionColors(next);
+    }
+  }
   function themeButton() {
     const dark = document.documentElement.dataset.theme === 'dark';
     const label = dark ? 'Ativar modo claro' : 'Ativar modo escuro';
-    return h('button', { type: 'button', class: 'theme-button', 'data-theme-toggle': true, 'aria-label': label, title: label, onclick: () => {
-      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      try { localStorage.setItem(themeKey, next); } catch {}
-      applyTheme(next);
-    } }, dark ? '☀' : '☾');
+    return h('button', { type: 'button', class: 'theme-button', 'data-theme-toggle': true, 'aria-label': label, title: label, onclick: event => toggleTheme(event.currentTarget) }, dark ? '☀' : '☾');
   }
   const put = (el, ...kids) => el.append(...kids.flat(Infinity).filter(k => k != null && k !== false));
   const when = iso => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—'; };

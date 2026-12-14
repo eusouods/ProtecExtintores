@@ -2,6 +2,25 @@
 (() => {
   'use strict';
   const key = 'protec-theme-mode';
+  const animationKey = 'protec-theme-animation';
+  let animationOverride = false;
+  try { animationOverride = localStorage.getItem(animationKey) === 'on'; } catch {}
+  try {
+    const url = new URL(window.location.href);
+    const option = url.searchParams.get('animacao-tema');
+    if (option === 'ativada' || option === 'padrao') {
+      animationOverride = option === 'ativada';
+      try {
+        if (animationOverride) localStorage.setItem(animationKey, 'on');
+        else localStorage.removeItem(animationKey);
+      } catch {}
+      url.searchParams.delete('animacao-tema');
+      try { window.history.replaceState(window.history.state, '', url.href); } catch {}
+    }
+  } catch {}
+  if (animationOverride) {
+    document.documentElement.dataset.themeAnimation = 'on';
+  } else delete document.documentElement.dataset.themeAnimation;
   const assetRoot=new URL('./',document.currentScript.src);
   const systemTheme=window.matchMedia('(prefers-color-scheme: dark)');
   const validMode = value => value === 'dark' || value === 'light' ? value : null;
@@ -36,7 +55,7 @@
   function toggleFrom(button) {
     if (themeTransitionRunning) return;
     const nextMode = mode === 'dark' ? 'light' : 'dark';
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = !animationOverride && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduce) return setMode(nextMode);
     if (typeof document.startViewTransition !== 'function' || !button?.getBoundingClientRect) return transitionColors(nextMode);
     const rect = button.getBoundingClientRect();
