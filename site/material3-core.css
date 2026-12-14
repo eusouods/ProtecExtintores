@@ -22,6 +22,9 @@ html:root {
   --ui-raised: #edf2fa;
   --ui-hover: #e3ecfa;
   --ui-border: #d7e0ef;
+  --ui-action: #1762df;
+  --ui-action-hover: #1454c4;
+  --ui-accent: #1655c7;
   --ui-brand: #edf2fa;
   --ui-brand-rgb: 237 242 250;
   --ui-panel-rgb: 255 255 255;
@@ -37,6 +40,9 @@ html:root[data-theme="dark"] {
   --ui-text: #eff3fc;
   --ui-muted: #b9c2d1;
   --ui-selected: #263f62;
+  --ui-action: #2867dd;
+  --ui-action-hover: #2259c1;
+  --ui-accent: #a4c7ff;
   --ui-brand: #1b1e23;
   --ui-brand-rgb: 27 30 35;
   --ui-panel-rgb: 26 28 32;
@@ -126,9 +132,43 @@ html:root body :is(#dashboard, #employeePortal, #store) :is(.table-wrap) {
   -webkit-overflow-scrolling: touch;
 }
 
+/* Storefront, customer account and dialogs created dynamically. */
+html:root body :is(#store, #login, #modalRoot) :is(
+  .public-review, .login-promo, .customer-account-card, .customer-panel-welcome,
+  .customer-order, .customer-order-group, .customer-service-card,
+  .customer-payment-record, .customer-panel-empty, .checkout-confirmation
+) {
+  border-radius: var(--m3-radius-lg);
+  transition: border-color var(--m3-duration-medium) var(--m3-ease-standard),
+    background-color var(--m3-duration-medium) var(--m3-ease-standard),
+    box-shadow var(--m3-duration-medium) var(--m3-ease-standard);
+}
+
+html:root body :is(#store, #login, #modalRoot) :is(
+  .customer-panel-tabs button, .customer-overview-shortcuts button,
+  .customer-auth-switch button, .customer-service-remove
+) {
+  border-radius: var(--m3-radius-full);
+  transition: background-color var(--m3-duration-short) var(--m3-ease-standard),
+    color var(--m3-duration-short) var(--m3-ease-standard),
+    border-color var(--m3-duration-short) var(--m3-ease-standard);
+}
+
+html:root body :is(#store, #login, #modalRoot) :is(
+  .customer-panel-content, .customer-order, .customer-service-card, .customer-payment-record,
+  .modal-body, .login-box, .product-body
+) { min-width: 0; }
+
+html:root body :is(#store, #login, #modalRoot) :is(
+  .customer-order-meta, .customer-order-heading, .customer-payment-record,
+  .customer-service-help, .public-review, .login-note
+) { overflow-wrap: anywhere; }
+
 @media (max-width: 640px) {
   html:root body :is(#store, #login, #dashboard, #employeePortal, #modalRoot) :is(
-    .panel, .card, .stat, .dashboard-stat, .tracking-card, .feature, .product, .modal
+    .panel, .card, .stat, .dashboard-stat, .tracking-card, .feature, .product, .modal,
+    .customer-account-card, .customer-panel-welcome, .customer-order, .customer-order-group,
+    .customer-service-card, .customer-payment-record, .customer-panel-empty, .public-review
   ) { border-radius: var(--m3-radius-md); }
 }
 
@@ -139,6 +179,10 @@ html:root body :is(#dashboard, #employeePortal, #store) :is(.table-wrap) {
     .employee-group, .employee-service, .service-order, .order-card, .btn,
     .btn-dark, .btn-soft, .btn-primary, .btn-secondary, .btn-outline, .icon-btn,
     .theme-toggle, input, select, textarea, [contenteditable="true"],
-    .side-nav button, .employee-tabs button, .seller-service-tabs button, #mobileAdminNav button
+    .side-nav button, .employee-tabs button, .seller-service-tabs button, #mobileAdminNav button,
+    .public-review, .login-promo, .customer-account-card, .customer-panel-welcome,
+    .customer-order, .customer-order-group, .customer-service-card, .customer-payment-record,
+    .customer-panel-empty, .checkout-confirmation, .customer-panel-tabs button,
+    .customer-overview-shortcuts button, .customer-auth-switch button, .customer-service-remove
   ) { transition: none; }
 }

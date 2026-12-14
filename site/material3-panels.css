@@ -4,7 +4,7 @@ html:root body :is(#dashboard, #employeePortal, #modalRoot) :is(
   .panel, .stat, .card, .config-card, .dashboard-stat-card,
   .admin-page-intro, .admin-person-card, .admin-record-card, .admin-empty-state,
   .employee-service, .seller-service-status, .tracking-card,
-  .customer-service-card, .ops-panel, .ops-month, .ops-alert-card,
+  .customer-service-card, .ops-panel, .ops-team-summary, .ops-month, .ops-alert-card,
   .ops-summary article, .team-operations-summary article
 ) {
   background-color: var(--md-surface-container, var(--ui-panel, #ffffff)) !important;
@@ -38,7 +38,7 @@ html:root body :is(#dashboard, #employeePortal) :is(
 
 /* Pill navigation retains the existing selection and open/closed behavior. */
 html:root body :is(#dashboard, #employeePortal) :is(
-  .side-nav button, .employee-tabs button, .seller-service-tabs button,
+  .side-nav button, #mobileAdminNav button, .employee-tabs button, .seller-service-tabs button,
   .team-desktop-sidebar button
 ) {
   min-height: 44px;
@@ -46,7 +46,7 @@ html:root body :is(#dashboard, #employeePortal) :is(
   transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
 }
 html:root body :is(#dashboard, #employeePortal) :is(
-  .side-nav button.active, .employee-tabs button.active,
+  .side-nav button.active, #mobileAdminNav button.active, .employee-tabs button.active,
   .seller-service-tabs button.active, .team-desktop-sidebar button[aria-current="page"]
 ) {
   background-color: var(--md-secondary-container, var(--ui-selected, #d7e5ff)) !important;
@@ -60,6 +60,17 @@ html:root body #employeePortal[data-team-mobile-role] .team-mobile-bar button {
 html:root body #employeePortal[data-team-mobile-role] .team-mobile-bar button[aria-current="page"] {
   background-color: var(--md-secondary-container, var(--ui-selected, #d7e5ff));
   color: var(--md-on-secondary-container, var(--ui-accent, #174a8a));
+}
+
+/* Quick actions and the customer service chooser are rendered dynamically. */
+html:root body :is(#dashboard, #employeePortal) .ops-shortcuts button {
+  border-radius: 20px;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+html:root body #store .customer-service-card {
+  background-color: var(--md-surface-container, var(--ui-panel, #ffffff)) !important;
+  color: var(--md-on-surface, var(--ui-text, #182137));
+  border-radius: 20px;
 }
 
 /* Tables remain scrollable on small screens instead of squeezing their data. */
@@ -87,14 +98,14 @@ html:root body :is(#dashboard, #employeePortal, #modalRoot) :is(input, select, t
 }
 @media (hover: hover) {
   html:root body :is(#dashboard, #employeePortal) :is(
-    .side-nav button, .employee-tabs button, .seller-service-tabs button,
+    .side-nav button, #mobileAdminNav button, .employee-tabs button, .seller-service-tabs button,
     .team-desktop-sidebar button
   ):not(:disabled):hover {
     background-color: var(--md-surface-container-highest, var(--ui-hover, #e2ebfa)) !important;
     color: var(--md-on-surface, var(--ui-text, #182137)) !important;
   }
   html:root body :is(#dashboard, #employeePortal) :is(
-    .side-nav button.active, .employee-tabs button.active, .seller-service-tabs button.active
+    .side-nav button.active, #mobileAdminNav button.active, .employee-tabs button.active, .seller-service-tabs button.active
   ):hover {
     background-color: var(--md-secondary-container, var(--ui-selected, #d7e5ff)) !important;
     color: var(--md-on-secondary-container, var(--ui-accent, #174a8a)) !important;
@@ -104,7 +115,7 @@ html:root body :is(#dashboard, #employeePortal, #modalRoot) :is(input, select, t
   html:root body :is(#dashboard, #employeePortal, #modalRoot) :is(
     .panel, .stat, .card, .config-card, .dashboard-stat-card,
     .admin-page-intro, .admin-person-card, .admin-record-card,
-    .employee-service, .seller-service-status, .ops-panel, .ops-month,
+    .employee-service, .seller-service-status, .ops-panel, .ops-team-summary, .ops-month,
     .ops-alert-card, .ops-summary article, .team-operations-summary article, .table-wrap
   ) {
     border-radius: 16px !important;
@@ -115,8 +126,8 @@ html:root body :is(#dashboard, #employeePortal, #modalRoot) :is(input, select, t
 }
 @media (prefers-reduced-motion: reduce) {
   html:root body :is(#dashboard, #employeePortal) :is(
-    .side-nav button, .employee-tabs button, .seller-service-tabs button,
-    .team-desktop-sidebar button, .team-mobile-bar button
+    .side-nav button, #mobileAdminNav button, .employee-tabs button, .seller-service-tabs button,
+    .team-desktop-sidebar button, .team-mobile-bar button, .ops-shortcuts button
   ) {
     transition-duration: 0.01ms !important;
   }
