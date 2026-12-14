@@ -1,0 +1,123 @@
+/* Material 3 surfaces for the operational workspaces.
+   The application theme remains the source of truth for color and contrast. */
+html:root body :is(#dashboard, #employeePortal, #modalRoot) :is(
+  .panel, .stat, .card, .config-card, .dashboard-stat-card,
+  .admin-page-intro, .admin-person-card, .admin-record-card, .admin-empty-state,
+  .employee-service, .seller-service-status, .tracking-card,
+  .customer-service-card, .ops-panel, .ops-month, .ops-alert-card,
+  .ops-summary article, .team-operations-summary article
+) {
+  background-color: var(--md-surface-container, var(--ui-panel, #ffffff)) !important;
+  color: var(--md-on-surface, var(--ui-text, #182137)) !important;
+  border: 1px solid var(--md-outline-variant, var(--ui-border, #d6e0ee)) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--md-elevation-1, var(--ui-shadow, 0 2px 8px #162c4a0d)) !important;
+}
+
+/* Some metrics intentionally share a container; retain their existing layout. */
+html:root body :is(#dashboard, #employeePortal) :is(.ops-metrics, .workspace-metrics) {
+  background-color: var(--md-surface-container, var(--ui-panel, #ffffff));
+  border-color: var(--md-outline-variant, var(--ui-border, #d6e0ee));
+  border-radius: 20px;
+}
+html:root body :is(#dashboard, #employeePortal) :is(
+  .ops-metric strong, .dashboard-stat-card strong, .stat strong,
+  .admin-person-metrics strong, .admin-history-stats strong
+) {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.025em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+html:root body :is(#dashboard, #employeePortal) :is(
+  .ops-metric > span, .ops-metric small, .dashboard-eyebrow, .admin-eyebrow
+) {
+  color: var(--md-on-surface-variant, var(--ui-muted, #526278));
+  line-height: 1.4;
+}
+
+/* Pill navigation retains the existing selection and open/closed behavior. */
+html:root body :is(#dashboard, #employeePortal) :is(
+  .side-nav button, .employee-tabs button, .seller-service-tabs button,
+  .team-desktop-sidebar button
+) {
+  min-height: 44px;
+  border-radius: 999px !important;
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+html:root body :is(#dashboard, #employeePortal) :is(
+  .side-nav button.active, .employee-tabs button.active,
+  .seller-service-tabs button.active, .team-desktop-sidebar button[aria-current="page"]
+) {
+  background-color: var(--md-secondary-container, var(--ui-selected, #d7e5ff)) !important;
+  color: var(--md-on-secondary-container, var(--ui-accent, #174a8a)) !important;
+  border-color: transparent !important;
+}
+html:root body #employeePortal[data-team-mobile-role] .team-mobile-bar button {
+  border-radius: 16px;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+html:root body #employeePortal[data-team-mobile-role] .team-mobile-bar button[aria-current="page"] {
+  background-color: var(--md-secondary-container, var(--ui-selected, #d7e5ff));
+  color: var(--md-on-secondary-container, var(--ui-accent, #174a8a));
+}
+
+/* Tables remain scrollable on small screens instead of squeezing their data. */
+html:root body :is(#dashboard, #employeePortal, #modalRoot) .table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: 20px;
+}
+html:root body :is(#dashboard, #employeePortal, #modalRoot) :is(th, td) {
+  border-color: var(--md-outline-variant, var(--ui-border, #d6e0ee));
+}
+html:root body :is(#dashboard, #employeePortal, #modalRoot) th {
+  font-weight: 600;
+  letter-spacing: .015em;
+}
+
+/* Interactive elements get clear feedback without shifting the layout. */
+html:root body :is(#dashboard, #employeePortal, #modalRoot) :is(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid var(--md-primary, var(--ui-focus, #1655c7)) !important;
+  outline-offset: 3px;
+}
+html:root body :is(#dashboard, #employeePortal, #modalRoot) :is(input, select, textarea) {
+  border-radius: 12px;
+}
+@media (hover: hover) {
+  html:root body :is(#dashboard, #employeePortal) :is(
+    .side-nav button, .employee-tabs button, .seller-service-tabs button,
+    .team-desktop-sidebar button
+  ):not(:disabled):hover {
+    background-color: var(--md-surface-container-highest, var(--ui-hover, #e2ebfa)) !important;
+    color: var(--md-on-surface, var(--ui-text, #182137)) !important;
+  }
+  html:root body :is(#dashboard, #employeePortal) :is(
+    .side-nav button.active, .employee-tabs button.active, .seller-service-tabs button.active
+  ):hover {
+    background-color: var(--md-secondary-container, var(--ui-selected, #d7e5ff)) !important;
+    color: var(--md-on-secondary-container, var(--ui-accent, #174a8a)) !important;
+  }
+}
+@media (max-width: 650px) {
+  html:root body :is(#dashboard, #employeePortal, #modalRoot) :is(
+    .panel, .stat, .card, .config-card, .dashboard-stat-card,
+    .admin-page-intro, .admin-person-card, .admin-record-card,
+    .employee-service, .seller-service-status, .ops-panel, .ops-month,
+    .ops-alert-card, .ops-summary article, .team-operations-summary article, .table-wrap
+  ) {
+    border-radius: 16px !important;
+  }
+  html:root body :is(#dashboard, #employeePortal) :is(.ops-metric, .dashboard-stat-card, .stat) {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root body :is(#dashboard, #employeePortal) :is(
+    .side-nav button, .employee-tabs button, .seller-service-tabs button,
+    .team-desktop-sidebar button, .team-mobile-bar button
+  ) {
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,144 @@
+/* Material 3: shared foundations for the public site and application. */
+html:root {
+  --m3-radius-xs: 8px;
+  --m3-radius-sm: 12px;
+  --m3-radius-md: 16px;
+  --m3-radius-lg: 24px;
+  --m3-radius-xl: 28px;
+  --m3-radius-full: 999px;
+  --m3-ease-standard: cubic-bezier(.2, 0, 0, 1);
+  --m3-duration-short: 160ms;
+  --m3-duration-medium: 280ms;
+  --m3-surface: var(--ui-panel);
+  --m3-surface-container: var(--ui-raised);
+  --m3-on-surface: var(--ui-text);
+  --m3-outline: var(--ui-border);
+  --m3-primary: var(--ui-action);
+  --m3-primary-container: var(--ui-selected);
+  --m3-shadow: 0 3px 12px rgb(19 38 70 / 8%);
+  --m3-shadow-hover: 0 8px 24px rgb(19 38 70 / 14%);
+  --ui-bg: #f7f9fe;
+  --ui-panel: #ffffff;
+  --ui-raised: #edf2fa;
+  --ui-hover: #e3ecfa;
+  --ui-border: #d7e0ef;
+  --ui-brand: #edf2fa;
+  --ui-brand-rgb: 237 242 250;
+  --ui-panel-rgb: 255 255 255;
+}
+
+html:root[data-theme="dark"] {
+  --ui-bg: #101114;
+  --ui-panel: #1a1c20;
+  --ui-raised: #24272d;
+  --ui-hover: #303947;
+  --ui-border: #404752;
+  --ui-control: #8d9aae;
+  --ui-text: #eff3fc;
+  --ui-muted: #b9c2d1;
+  --ui-selected: #263f62;
+  --ui-brand: #1b1e23;
+  --ui-brand-rgb: 27 30 35;
+  --ui-panel-rgb: 26 28 32;
+  --ui-hero: #101114;
+  --ui-hero-end: #1b2636;
+  --ui-scrim-rgb: 0 0 0;
+  --m3-shadow: 0 3px 12px rgb(0 0 0 / 24%);
+  --m3-shadow-hover: 0 8px 24px rgb(0 0 0 / 32%);
+}
+
+body {
+  background: var(--ui-bg);
+  color: var(--m3-on-surface);
+  font-family: "Roboto", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:where(button, input, select, textarea) { font: inherit; }
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--ui-focus);
+  outline-offset: 3px;
+}
+:where(button, input, select, textarea):disabled { cursor: not-allowed; }
+
+/* Shared containers, including dashboard metrics and operational panels. */
+html:root body :is(#store, #login, #dashboard, #employeePortal, #modalRoot) :is(
+  .panel, .card, .stat, .dashboard-stat, .dashboard-card, .tracking-card,
+  .feature, .product, .hero-card, .login-box, .modal, .config-card,
+  .employee-group, .employee-service, .service-order, .order-card
+) {
+  border-radius: var(--m3-radius-lg);
+  box-shadow: var(--m3-shadow);
+  transition: border-color var(--m3-duration-medium) var(--m3-ease-standard),
+    box-shadow var(--m3-duration-medium) var(--m3-ease-standard),
+    background-color var(--m3-duration-medium) var(--m3-ease-standard);
+}
+
+html:root body :is(#store, #dashboard, #employeePortal) :is(.product, .feature, .stat, .dashboard-stat, .tracking-card):hover {
+  box-shadow: var(--m3-shadow-hover);
+}
+
+html:root body :is(#store, #login, #dashboard, #employeePortal, #modalRoot) :is(
+  .btn, .btn-dark, .btn-soft, .btn-primary, .btn-secondary, .btn-outline,
+  .primary-button, .button-primary, .submit-button, .save-button
+) {
+  border-radius: var(--m3-radius-full);
+  font-weight: 600;
+  letter-spacing: .01em;
+  transition: background-color var(--m3-duration-short) var(--m3-ease-standard),
+    border-color var(--m3-duration-short) var(--m3-ease-standard),
+    color var(--m3-duration-short) var(--m3-ease-standard),
+    box-shadow var(--m3-duration-short) var(--m3-ease-standard);
+}
+
+html:root body :is(#store, #login, #dashboard, #employeePortal, #modalRoot) :is(.icon-btn, .theme-toggle) {
+  border-radius: var(--m3-radius-full);
+  transition: background-color var(--m3-duration-short) var(--m3-ease-standard),
+    color var(--m3-duration-short) var(--m3-ease-standard);
+}
+
+html:root body :is(#store, #login, #dashboard, #employeePortal, #modalRoot) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select, textarea, [contenteditable="true"]
+) {
+  border-radius: var(--m3-radius-sm);
+  transition: border-color var(--m3-duration-short) var(--m3-ease-standard),
+    box-shadow var(--m3-duration-short) var(--m3-ease-standard),
+    background-color var(--m3-duration-short) var(--m3-ease-standard);
+}
+
+html:root body :is(#store, #login, #dashboard, #employeePortal, #modalRoot) :is(
+  .tag, .badge, .pill, .chip, .status, .dashboard-role-chip, .catalog-category
+) { border-radius: var(--m3-radius-full); }
+
+html:root body :is(#dashboard, #employeePortal) :is(.side-nav button, .employee-tabs button, .seller-service-tabs button, #mobileAdminNav button) {
+  border-radius: var(--m3-radius-full);
+  transition: color var(--m3-duration-short) var(--m3-ease-standard),
+    background-color var(--m3-duration-medium) var(--m3-ease-standard),
+    border-color var(--m3-duration-medium) var(--m3-ease-standard);
+}
+
+html:root body :is(#dashboard, #employeePortal, #store) :is(.table-wrap) {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--m3-radius-md);
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 640px) {
+  html:root body :is(#store, #login, #dashboard, #employeePortal, #modalRoot) :is(
+    .panel, .card, .stat, .dashboard-stat, .tracking-card, .feature, .product, .modal
+  ) { border-radius: var(--m3-radius-md); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:root body :is(#store, #login, #dashboard, #employeePortal, #modalRoot) :is(
+    .panel, .card, .stat, .dashboard-stat, .dashboard-card, .tracking-card,
+    .feature, .product, .hero-card, .login-box, .modal, .config-card,
+    .employee-group, .employee-service, .service-order, .order-card, .btn,
+    .btn-dark, .btn-soft, .btn-primary, .btn-secondary, .btn-outline, .icon-btn,
+    .theme-toggle, input, select, textarea, [contenteditable="true"],
+    .side-nav button, .employee-tabs button, .seller-service-tabs button, #mobileAdminNav button
+  ) { transition: none; }
+}
