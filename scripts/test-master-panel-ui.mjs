@@ -34,10 +34,19 @@ let ok=0; const step=(m)=>{ok++;console.log('ok -',m)};
 
 // 1. tela de login
 await until(()=>d.getElementById('key'),'tela de login'); step('abre na tela de login');
+const themeButton=()=>d.querySelector('[data-theme-toggle]');
+assert.ok(themeButton(),'alternância de tema no login');
+const initialTheme=d.documentElement.dataset.theme;
+themeButton().click();
+assert.notEqual(d.documentElement.dataset.theme,initialTheme);
+assert.equal(w.localStorage.getItem('protec-theme-mode'),d.documentElement.dataset.theme);
+assert.match(themeButton().getAttribute('aria-label'),/Ativar modo (claro|escuro)/); step('alternância de tema persiste e informa a ação');
 type(d.getElementById('key'),'chave-errada-errada'); submit(d.querySelector('form.login'));
 await until(()=>d.querySelector('.error').textContent.includes('inválida'),'erro de chave'); step('chave errada mostra erro');
 type(d.getElementById('key'),KEY); submit(d.querySelector('form.login'));
 await until(()=>d.querySelector('.cards'),'painel'); step('chave certa abre o painel');
+assert.ok(themeButton(),'alternância de tema no painel');
+assert.equal(d.documentElement.dataset.theme,w.localStorage.getItem('protec-theme-mode')); step('tema permanece após login');
 assert.equal(d.getElementById('key'),null);
 assert.deepEqual([...d.querySelectorAll('.cards:not(.money) .stat')].map(s=>s.textContent),['1Empresas','1Ativas','0Bloqueadas']); step('resumo: 1 empresa, 1 ativa, 0 bloqueadas');
 assert.match(d.querySelector('.company').textContent,/Empresa principal · protec/); assert.ok(!btn('Bloquear'),'principal sem botão Bloquear'); step('principal aparece sem botão de bloquear');
@@ -51,7 +60,10 @@ submit(d.querySelector('dialog form'));
 await until(()=>d.querySelectorAll('.company').length===2,'empresa criada'); step('criar empresa pelo painel');
 assert.equal(d.querySelector('img'),null); assert.equal(w.__xss,undefined);
 assert.ok([...d.querySelectorAll('.company h2')].some(h=>h.textContent===evil)); step('nome malicioso aparece como texto, sem executar nada');
-assert.equal(d.querySelector('dialog'),null,'diálogo fecha');
+await until(()=>[...d.querySelectorAll('dialog')].find(x=>x.textContent.includes('Credenciais para repassar')),'credenciais da empresa');
+assert.equal(d.querySelector('dialog [name=username]').value,'dono');
+assert.equal(d.querySelector('dialog [name=password]').value,'Senha-Forte-123');
+submit(d.querySelector('dialog form')); await until(()=>!d.querySelector('dialog'),'credenciais fechadas'); step('criação mostra as credenciais e permite fechá-las');
 
 // 3. senha curta mostra erro dentro do diálogo
 btn('Nova empresa').click(); await until(()=>d.querySelector('dialog[open]'),'diálogo 2');
@@ -80,10 +92,13 @@ assert.deepEqual([...d.querySelectorAll('.cards:not(.money) .stat')].map(s=>s.te
 cbtn('Reativar').click(); await until(()=>card().querySelector('.badge').textContent==='Ativa'&&cbtn('Bloquear'),'reativada'); step('reativar');
 
 // 7. senha do admin
-cbtn('Senha do admin').click(); await until(()=>d.querySelector('dialog[open]'),'senha');
-type(dlgInput('password'),'Nova-Senha-123'); submit(d.querySelector('dialog form'));
-await until(()=>[...d.querySelectorAll('.toast')].some(t=>t.textContent==='Senha trocada'),'senha trocada'); step('trocar senha do administrador');
-const loginNew=await worker.fetch(new Request('https://api.teste/t/sul-extintores/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'dono',password:'Nova-Senha-123'})}),env,ctx); assert.equal(loginNew.status,200); step('a nova senha realmente funciona no login da empresa');
+cbtn('Gerar nova senha').click(); await until(()=>d.querySelector('dialog[open]'),'confirmação da nova senha');
+submit(d.querySelector('dialog form'));
+await until(()=>[...d.querySelectorAll('dialog')].find(x=>x.textContent.includes('Credenciais para repassar')),'nova senha gerada');
+const generatedPassword=dlgInput('password').value;
+assert.ok(generatedPassword.length >= 8); step('gerar nova senha apresenta as credenciais');
+const loginNew=await worker.fetch(new Request('https://api.teste/t/sul-extintores/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'dono',password:generatedPassword})}),env,ctx); assert.equal(loginNew.status,200); step('a nova senha realmente funciona no login da empresa');
+submit(d.querySelector('dialog form')); await until(()=>!d.querySelector('dialog'),'nova senha fechada');
 
 // 7b. cobrança: planos, Pix e cobrança de uma empresa
 const wide=()=>d.querySelector('dialog.wide');
