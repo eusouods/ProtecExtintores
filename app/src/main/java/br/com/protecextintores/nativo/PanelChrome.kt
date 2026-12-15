@@ -316,9 +316,9 @@ private fun PanelDock(tabs: List<PanelTab>, selected: Int, team: Boolean, select
             val index = if (selected in tabs.indices) selected else tabs.size
             val start = widths.take(index).fold(0.dp) { accumulated, width -> accumulated + width }
             val offset by animateDpAsState(start + tabGap * index,
-                tween(400, easing = WebTeamPillEase), label = "Destaque da aba")
+                tween(340, easing = WebTeamPillEase), label = "Destaque da aba")
             val pillWidth by animateDpAsState(widths[index],
-                tween(400, easing = WebTeamPillEase), label = "Largura do destaque")
+                tween(340, easing = WebTeamPillEase), label = "Largura do destaque")
             Canvas(Modifier.matchParentSize()) {
                 val width = pillWidth.toPx()
                 val x = if (layoutDirection == LayoutDirection.Rtl) size.width - width - offset.toPx() else offset.toPx()
@@ -328,8 +328,8 @@ private fun PanelDock(tabs: List<PanelTab>, selected: Int, team: Boolean, select
                 destinations.forEachIndexed { item, tab ->
                     val active = item == index
                     val source = remember { MutableInteractionSource() }
-                    val labelColor = if (active) colors.primary else colors.onSurfaceVariant
-                    val iconColor by animateColorAsState(labelColor,
+                    val targetColor = if (active) colors.primary else colors.onSurfaceVariant
+                    val iconColor by animateColorAsState(targetColor,
                         tween(250, easing = WebEase), label = "Cor do ícone")
                     Column(
                         Modifier.weight(weights[item]).heightIn(min = 50.dp)
@@ -347,7 +347,7 @@ private fun PanelDock(tabs: List<PanelTab>, selected: Int, team: Boolean, select
                         Text(tab.label, fontSize = fontSize, lineHeight = 12.sp, letterSpacing = (-.11).sp,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
                             maxLines = if (team) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                            color = labelColor)
+                            color = iconColor)
                     }
                 }
             }

@@ -1,10 +1,6 @@
 package br.com.protecextintores.nativo
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -26,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -39,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -93,6 +89,7 @@ fun DetailScreen(vm: AppVm, id: String) {
                 svc.items.forEachIndexed { index, item ->
                     val kg = item.str("kg")
                     val parts = item.optJSONArray("replacedParts").strings()
+                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Column(modifier = Modifier.padding(vertical = 6.dp)) {
                         Text("Unidade ${index + 1} · ${item.str("type")}" + if (kg.isNotEmpty()) " · $kg kg" else "", fontWeight = FontWeight.SemiBold)
                         if (parts.isNotEmpty()) {
@@ -208,7 +205,7 @@ private fun ActionBar(vm: AppVm, svc: Svc, mineService: Boolean, onStage: () -> 
     val flow = p.flow
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -237,9 +234,9 @@ private fun ActionBar(vm: AppVm, svc: Svc, mineService: Boolean, onStage: () -> 
 
 @Composable
 private fun InfoLine(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        Text(value, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(value, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     }
 }
 
@@ -258,16 +255,9 @@ private fun PhaseRow(number: Int, label: String, done: Boolean, current: Boolean
     val primary = MaterialTheme.colorScheme.primary
     val idle = MaterialTheme.colorScheme.surfaceVariant
     val color by animateColorAsState(if (done || current) primary else idle, animationSpec = tween(400), label = "fase")
-    val transition = rememberInfiniteTransition(label = "pulso")
-    val pulse by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.14f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "escala"
-    )
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
-            modifier = Modifier.size(30.dp).scale(if (current) pulse else 1f).background(color, CircleShape),
+            modifier = Modifier.size(32.dp).background(color, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             if (done) {

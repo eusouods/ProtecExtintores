@@ -37,19 +37,19 @@ dialog{border:1px solid var(--line);border-radius:28px;background:var(--card);co
 @media(prefers-reduced-motion:no-preference){
 html.theme-color-transition,html.theme-color-transition *,html.theme-color-transition *::before,html.theme-color-transition *::after{transition:background-color 280ms cubic-bezier(.2,0,0,1),color 280ms cubic-bezier(.2,0,0,1),border-color 280ms cubic-bezier(.2,0,0,1),fill 280ms cubic-bezier(.2,0,0,1),stroke 280ms cubic-bezier(.2,0,0,1),box-shadow 280ms cubic-bezier(.2,0,0,1)!important}
 html.theme-reveal-expanding::view-transition-old(root),html.theme-reveal-contracting::view-transition-new(root){animation:none}
-html.theme-reveal-expanding::view-transition-new(root){animation:theme-reveal-expand 680ms cubic-bezier(.16,1,.3,1) both}
-html.theme-reveal-contracting::view-transition-old(root){animation:theme-reveal-contract 600ms cubic-bezier(.7,0,.84,0) both;z-index:1}
+html.theme-reveal-expanding::view-transition-new(root){animation:theme-reveal-expand 560ms cubic-bezier(.2,0,0,1) both}
+html.theme-reveal-contracting::view-transition-old(root){animation:theme-reveal-contract 560ms cubic-bezier(.2,0,0,1) both;z-index:1}
 }
-@keyframes theme-reveal-expand{0%{clip-path:circle(0 at var(--theme-reveal-x) var(--theme-reveal-y));filter:brightness(.97);opacity:.84}20%{opacity:1}100%{clip-path:circle(var(--theme-reveal-radius) at var(--theme-reveal-x) var(--theme-reveal-y));filter:brightness(1);opacity:1}}
-@keyframes theme-reveal-contract{0%{clip-path:circle(var(--theme-reveal-radius) at var(--theme-reveal-x) var(--theme-reveal-y));filter:brightness(1);opacity:1}76%{opacity:1}100%{clip-path:circle(0 at var(--theme-reveal-x) var(--theme-reveal-y));filter:brightness(.96);opacity:.84}}
+@keyframes theme-reveal-expand{from{clip-path:circle(0 at var(--theme-reveal-x) var(--theme-reveal-y))}to{clip-path:circle(var(--theme-reveal-radius) at var(--theme-reveal-x) var(--theme-reveal-y))}}
+@keyframes theme-reveal-contract{from{clip-path:circle(var(--theme-reveal-radius) at var(--theme-reveal-x) var(--theme-reveal-y))}to{clip-path:circle(0 at var(--theme-reveal-x) var(--theme-reveal-y))}}
 @media(max-width:620px){header{align-items:flex-start}.header-actions{flex:none}.cards,.cards.money{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cards>.stat:last-child:nth-child(odd){grid-column:1/-1}.stat{min-height:96px;padding:16px}.stat b{font-size:1.5rem}.cards.money .stat b{font-size:1.15rem}.company .top{flex-wrap:wrap}.actions>*{flex:1 1 auto}.bar .primary{flex:none}.tools>*{flex:1 1 auto}}
 @media(max-width:360px){header{flex-wrap:wrap}.header-actions{margin-left:auto}.bar .primary{width:100%}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}button:active:not(:disabled),.btn:active{transform:none}}
 @media(prefers-reduced-motion:reduce){
 html[data-theme-animation=on].theme-color-transition,html[data-theme-animation=on].theme-color-transition *,html[data-theme-animation=on].theme-color-transition *::before,html[data-theme-animation=on].theme-color-transition *::after{transition:background-color 280ms cubic-bezier(.2,0,0,1),color 280ms cubic-bezier(.2,0,0,1),border-color 280ms cubic-bezier(.2,0,0,1),fill 280ms cubic-bezier(.2,0,0,1),stroke 280ms cubic-bezier(.2,0,0,1),box-shadow 280ms cubic-bezier(.2,0,0,1)!important}
 html[data-theme-animation=on].theme-reveal-expanding::view-transition-old(root),html[data-theme-animation=on].theme-reveal-contracting::view-transition-new(root){animation:none}
-html[data-theme-animation=on].theme-reveal-expanding::view-transition-new(root){animation:theme-reveal-expand 680ms cubic-bezier(.16,1,.3,1) both}
-html[data-theme-animation=on].theme-reveal-contracting::view-transition-old(root){animation:theme-reveal-contract 600ms cubic-bezier(.7,0,.84,0) both;z-index:1}
+html[data-theme-animation=on].theme-reveal-expanding::view-transition-new(root){animation:theme-reveal-expand 560ms cubic-bezier(.2,0,0,1) both}
+html[data-theme-animation=on].theme-reveal-contracting::view-transition-old(root){animation:theme-reveal-contract 560ms cubic-bezier(.2,0,0,1) both;z-index:1}
 }
 `;
 
@@ -118,9 +118,15 @@ const SCRIPT = `
     const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
     const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
     const root = document.documentElement;
-    root.style.setProperty('--theme-reveal-x', x + 'px');
-    root.style.setProperty('--theme-reveal-y', y + 'px');
-    root.style.setProperty('--theme-reveal-radius', radius + 'px');
+    // Use the nonce-authorized stylesheet rather than inline style attributes,
+    // which are blocked by the panel's Content Security Policy.
+    const themeSheet = document.querySelector('style[nonce]')?.sheet;
+    let themeRuleIndex = -1;
+    try {
+      if (!themeSheet || !Number.isFinite(radius)) throw new Error('Folha de tema indisponível');
+      themeRuleIndex = themeSheet.cssRules.length;
+      themeSheet.insertRule('html{--theme-reveal-x:' + x + 'px;--theme-reveal-y:' + y + 'px;--theme-reveal-radius:' + radius + 'px}', themeRuleIndex);
+    } catch { transitionColors(next); return; }
     root.classList.add(next === 'light' ? 'theme-reveal-expanding' : 'theme-reveal-contracting');
     themeTransitionRunning = true;
     button.setAttribute('aria-busy', 'true');
@@ -128,7 +134,10 @@ const SCRIPT = `
       themeTransitionRunning = false;
       button.removeAttribute('aria-busy');
       root.classList.remove('theme-reveal-expanding', 'theme-reveal-contracting');
-      root.style.removeProperty('--theme-reveal-x'); root.style.removeProperty('--theme-reveal-y'); root.style.removeProperty('--theme-reveal-radius');
+      if (themeRuleIndex >= 0) {
+        try { themeSheet.deleteRule(themeRuleIndex); } catch {}
+        themeRuleIndex = -1;
+      }
     };
     try {
       const transition = document.startViewTransition(() => setTheme(next));

@@ -264,8 +264,8 @@ private fun AdminOverview(state: JSONObject, showSearch: Boolean, register: () -
                 }
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         OverviewMetric("Aguardando revisão", review.size.toString(), PanelIcon.Review,
                             Modifier.weight(1f).fillMaxHeight()) { select(1) }
                         OverviewMetric("Em atendimento", active.size.toString(), PanelIcon.Wrench,
@@ -283,10 +283,10 @@ private fun AdminOverview(state: JSONObject, showSearch: Boolean, register: () -
                     }
                     if (featured.isEmpty()) EmptyRecord("Nenhuma ordem em andamento.")
                     else Surface(shape = MaterialTheme.shapes.large, color = colors.surface,
-                        border = BorderStroke(1.dp, colors.outline)) {
+                        border = BorderStroke(1.dp, colors.outlineVariant)) {
                         Column {
                             featured.forEachIndexed { index, order ->
-                                if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = colors.outline)
+                                if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.outlineVariant)
                                 OverviewOrder(order) { openService(order.j) }
                             }
                         }
@@ -297,8 +297,8 @@ private fun AdminOverview(state: JSONObject, showSearch: Boolean, register: () -
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("Recebimentos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surface,
-                        border = BorderStroke(1.dp, colors.outline)) {
-                        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        border = BorderStroke(1.dp, colors.outlineVariant)) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Próxima cobrança", Modifier.weight(1f), color = colors.onSurfaceVariant, fontSize = 13.sp)
                                 PanelGlyph(PanelIcon.Clock, colors.primary, 18.dp)
@@ -338,15 +338,15 @@ private fun OverviewMetric(label: String, value: String, icon: PanelIcon, modifi
         else -> colors.primaryContainer to colors.primary
     }
     Surface(onClick = open, modifier = modifier, shape = MaterialTheme.shapes.large,
-        color = colors.surface, border = BorderStroke(1.dp, colors.outline)) {
-        Row(Modifier.heightIn(min = 61.dp).padding(9.dp), horizontalArrangement = Arrangement.spacedBy(7.dp),
+        color = colors.surface, border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Row(Modifier.heightIn(min = 76.dp).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(33.dp).background(tint, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-                PanelGlyph(icon, ink, 18.dp)
+            Box(Modifier.size(40.dp).background(tint, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                PanelGlyph(icon, ink, 20.dp)
             }
             Column(Modifier.weight(1f)) {
                 Text(label, fontSize = 12.sp, lineHeight = 15.sp, color = colors.onSurfaceVariant)
-                Text(value, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
+                Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -551,11 +551,11 @@ private fun RecordCard(item: JSONObject, openRecord: ((JSONObject) -> Unit)? = n
         }
     ).filter { it.second.isNotBlank() }
     val colors = MaterialTheme.colorScheme
-    Surface(onClick = { if (openRecord != null) openRecord(item) else open = true }, shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, colors.outline), color = colors.surface) {
-        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Surface(onClick = { if (openRecord != null) openRecord(item) else open = true }, shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, colors.outlineVariant), color = colors.surface) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (code.isNotBlank() && code != title) Text(code, style = MaterialTheme.typography.labelMedium, color = colors.primary)
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             val secondary = fields.filter { it.first in setOf("Tipo", "Próxima manutenção", "Valor", "Capacidade") }
                 .joinToString(" · ") { it.second }
             if (secondary.isNotEmpty()) Text(secondary, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -588,8 +588,8 @@ private fun RecordCard(item: JSONObject, openRecord: ((JSONObject) -> Unit)? = n
 @Composable
 internal fun EmptyRecord(message: String) {
     val color = MaterialTheme.colorScheme
-    Surface(color = color.surface, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, color.outline)) {
-        Text(message, Modifier.fillMaxWidth().padding(17.dp), color = color.onSurfaceVariant)
+    Surface(color = color.surface, shape = MaterialTheme.shapes.large, border = BorderStroke(1.dp, color.outlineVariant)) {
+        Text(message, Modifier.fillMaxWidth().padding(20.dp), color = color.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

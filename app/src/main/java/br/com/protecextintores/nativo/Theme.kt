@@ -2,6 +2,9 @@ package br.com.protecextintores.nativo
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Shapes
@@ -31,20 +34,20 @@ private val LightColors = lightColorScheme(
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFFFF0D5),
     onTertiaryContainer = Color(0xFF82500D),
-    background = Color(0xFFF2F5FA),
+    background = Color(0xFFF7F9FE),
     onBackground = Color(0xFF182137),
-    surface = Color(0xFFFCFDFF),
+    surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF182137),
-    surfaceVariant = Color(0xFFE8EEF8),
+    surfaceVariant = Color(0xFFEDF2FA),
     onSurfaceVariant = Color(0xFF536079),
-    outline = Color(0xFFDDE5F0),
+    outline = Color(0xFFD7E0EF),
     outlineVariant = Color(0xFF72829D),
     surfaceTint = Color(0xFF1655C7),
-    surfaceDim = Color(0xFFF2F5FA),
-    surfaceBright = Color(0xFFFCFDFF),
-    surfaceContainerLowest = Color(0xFFFCFDFF),
-    surfaceContainerLow = Color(0xFFF2F5FA),
-    surfaceContainer = Color(0xFFE8EEF8),
+    surfaceDim = Color(0xFFF1F4FA),
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF7F9FE),
+    surfaceContainer = Color(0xFFEDF2FA),
     surfaceContainerHigh = Color(0xFFD8E6FC),
     surfaceContainerHighest = Color(0xFFE2EBFA),
     inverseSurface = Color(0xFF1A2538),
@@ -70,22 +73,22 @@ private val DarkColors = darkColorScheme(
     onTertiary = Color(0xFF44351A),
     tertiaryContainer = Color(0xFF42321E),
     onTertiaryContainer = Color(0xFFFFD38A),
-    background = Color(0xFF121928),
+    background = Color(0xFF101114),
     onBackground = Color(0xFFEFF3FC),
-    surface = Color(0xFF1A2538),
+    surface = Color(0xFF1A1C20),
     onSurface = Color(0xFFEFF3FC),
-    surfaceVariant = Color(0xFF22304A),
-    onSurfaceVariant = Color(0xFFA7B1C7),
-    outline = Color(0xFF32415A),
-    outlineVariant = Color(0xFF7187A9),
+    surfaceVariant = Color(0xFF24272D),
+    onSurfaceVariant = Color(0xFFB9C2D1),
+    outline = Color(0xFF404752),
+    outlineVariant = Color(0xFF8D9AAE),
     surfaceTint = Color(0xFFA4C7FF),
-    surfaceDim = Color(0xFF121928),
-    surfaceBright = Color(0xFF324B71),
-    surfaceContainerLowest = Color(0xFF121928),
-    surfaceContainerLow = Color(0xFF1A2538),
-    surfaceContainer = Color(0xFF22304A),
-    surfaceContainerHigh = Color(0xFF2D4468),
-    surfaceContainerHighest = Color(0xFF324B71),
+    surfaceDim = Color(0xFF101114),
+    surfaceBright = Color(0xFF303947),
+    surfaceContainerLowest = Color(0xFF101114),
+    surfaceContainerLow = Color(0xFF1A1C20),
+    surfaceContainer = Color(0xFF24272D),
+    surfaceContainerHigh = Color(0xFF2C3037),
+    surfaceContainerHighest = Color(0xFF303947),
     inverseSurface = Color(0xFFFCFDFF),
     inverseOnSurface = Color(0xFF182137),
     inversePrimary = Color(0xFF1655C7),
@@ -96,11 +99,57 @@ private val DarkColors = darkColorScheme(
     onErrorContainer = Color(0xFFFFDAD6)
 )
 
+private val ThemeEasing = CubicBezierEasing(.2f, 0f, 0f, 1f)
+
+@Composable
+private fun animatedThemeColor(color: Color, name: String): Color =
+    animateColorAsState(color, animationSpec = tween(560, easing = ThemeEasing), label = name).value
+
+@Composable
+private fun animatedColorScheme(target: ColorScheme): ColorScheme = target.copy(
+    primary = animatedThemeColor(target.primary, "primary"),
+    onPrimary = animatedThemeColor(target.onPrimary, "onPrimary"),
+    primaryContainer = animatedThemeColor(target.primaryContainer, "primaryContainer"),
+    onPrimaryContainer = animatedThemeColor(target.onPrimaryContainer, "onPrimaryContainer"),
+    secondary = animatedThemeColor(target.secondary, "secondary"),
+    onSecondary = animatedThemeColor(target.onSecondary, "onSecondary"),
+    secondaryContainer = animatedThemeColor(target.secondaryContainer, "secondaryContainer"),
+    onSecondaryContainer = animatedThemeColor(target.onSecondaryContainer, "onSecondaryContainer"),
+    tertiary = animatedThemeColor(target.tertiary, "tertiary"),
+    onTertiary = animatedThemeColor(target.onTertiary, "onTertiary"),
+    tertiaryContainer = animatedThemeColor(target.tertiaryContainer, "tertiaryContainer"),
+    onTertiaryContainer = animatedThemeColor(target.onTertiaryContainer, "onTertiaryContainer"),
+    background = animatedThemeColor(target.background, "background"),
+    onBackground = animatedThemeColor(target.onBackground, "onBackground"),
+    surface = animatedThemeColor(target.surface, "surface"),
+    onSurface = animatedThemeColor(target.onSurface, "onSurface"),
+    surfaceVariant = animatedThemeColor(target.surfaceVariant, "surfaceVariant"),
+    onSurfaceVariant = animatedThemeColor(target.onSurfaceVariant, "onSurfaceVariant"),
+    surfaceDim = animatedThemeColor(target.surfaceDim, "surfaceDim"),
+    surfaceBright = animatedThemeColor(target.surfaceBright, "surfaceBright"),
+    surfaceContainerLowest = animatedThemeColor(target.surfaceContainerLowest, "surfaceContainerLowest"),
+    surfaceContainerLow = animatedThemeColor(target.surfaceContainerLow, "surfaceContainerLow"),
+    surfaceContainer = animatedThemeColor(target.surfaceContainer, "surfaceContainer"),
+    surfaceContainerHigh = animatedThemeColor(target.surfaceContainerHigh, "surfaceContainerHigh"),
+    surfaceContainerHighest = animatedThemeColor(target.surfaceContainerHighest, "surfaceContainerHighest"),
+    outline = animatedThemeColor(target.outline, "outline"),
+    outlineVariant = animatedThemeColor(target.outlineVariant, "outlineVariant"),
+    surfaceTint = animatedThemeColor(target.surfaceTint, "surfaceTint"),
+    inverseSurface = animatedThemeColor(target.inverseSurface, "inverseSurface"),
+    inverseOnSurface = animatedThemeColor(target.inverseOnSurface, "inverseOnSurface"),
+    inversePrimary = animatedThemeColor(target.inversePrimary, "inversePrimary"),
+    scrim = animatedThemeColor(target.scrim, "scrim"),
+    error = animatedThemeColor(target.error, "error"),
+    onError = animatedThemeColor(target.onError, "onError"),
+    errorContainer = animatedThemeColor(target.errorContainer, "errorContainer"),
+    onErrorContainer = animatedThemeColor(target.onErrorContainer, "onErrorContainer")
+)
+
 internal val ColorScheme.protecBrand: Color
-    get() = if (background.luminance() > .5f) Color(0xFFE8EEF8) else Color(0xFF1D293E)
+    get() = surfaceContainer
 
 internal val ColorScheme.protecOnBrand: Color
-    get() = if (background.luminance() > .5f) Color(0xFF182137) else Color(0xFFEFF3FC)
+    get() = onSurface
 
 internal val ColorScheme.protecAction: Color
     get() = if (background.luminance() > .5f) Color(0xFF1762DF) else Color(0xFF2867DD)
@@ -124,6 +173,9 @@ private val Inter = FontFamily(
 
 private val ProtecTypography = Typography().let {
     Typography(
+        displayLarge = it.displayLarge.copy(fontFamily = Inter),
+        displayMedium = it.displayMedium.copy(fontFamily = Inter),
+        displaySmall = it.displaySmall.copy(fontFamily = Inter),
         headlineLarge = it.headlineLarge.copy(fontFamily = Inter),
         headlineMedium = it.headlineMedium.copy(fontFamily = Inter),
         headlineSmall = it.headlineSmall.copy(fontFamily = Inter),
@@ -147,10 +199,11 @@ fun ProtecTheme(mode: String, content: @Composable () -> Unit) {
         else -> isSystemInDarkTheme()
     }
     MaterialTheme(
-        colorScheme = if (dark) DarkColors else LightColors,
+        colorScheme = animatedColorScheme(if (dark) DarkColors else LightColors),
         typography = ProtecTypography,
-        shapes = Shapes(extraSmall = RoundedCornerShape(12.dp), small = RoundedCornerShape(14.dp),
-            medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(18.dp)),
+        shapes = Shapes(extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(24.dp),
+            extraLarge = RoundedCornerShape(28.dp)),
         content = content
     )
 }
