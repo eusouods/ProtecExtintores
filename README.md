@@ -52,7 +52,7 @@ npx.cmd wrangler secret put MASTER_KEY
 
 Sem esse segredo, a gestão simplesmente não existe.
 
-**Painel de gestão.** Abra `https://SUA-API.workers.dev/api/master/painel` e entre com a chave. Ali você vê o total de empresas, cria empresas, renomeia, **bloqueia e reativa**, copia o link de cada uma e redefine a senha do administrador de uma empresa. A sessão dura 30 minutos e a chave não fica guardada no navegador. Bloquear tira o acesso de todos (administrador, funcionários e clientes da loja), mas mantém os dados e o backup diário; a empresa principal não pode ser bloqueada.
+**Painel de gestão.** Abra `https://eusouods.github.io/ProtecExtintores/gestor/` e entre com a chave. Ali você vê o total de empresas, cria empresas, renomeia, **bloqueia e reativa**, copia o link de cada uma e redefine a senha do administrador de uma empresa. A sessão fica somente na memória da página; ao recarregar, é preciso entrar novamente. Bloquear tira o acesso de todos (administrador, funcionários e clientes da loja), mas mantém os dados e o backup diário; a empresa principal não pode ser bloqueada.
 
 **Pelo CMD**, se preferir (na raiz do projeto):
 

@@ -29,6 +29,8 @@ jobs:
           set -euo pipefail
           for f in site/*.js site/*.mjs api-cloudflare/src/*.js api-cloudflare/src/*.mjs; do node --check "$f"; done
           node -e "JSON.parse(require('fs').readFileSync('site/manifest.webmanifest','utf8'))"
+          node scripts/build-pages-master.mjs
+          node scripts/test-pages-master.mjs
           node scripts/release-offline.mjs
           node scripts/test-service-rules.mjs
           node scripts/test-offline-rules.mjs

@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import vm from 'node:vm';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+execFileSync(process.execPath,[resolve(import.meta.dirname,'build-pages-master.mjs')]);
+const dir=resolve(import.meta.dirname,'../site/gestor');
+const html=readFileSync(resolve(dir,'index.html'),'utf8');
+const css=readFileSync(resolve(dir,'gestor.css'),'utf8');
+const script=readFileSync(resolve(dir,'gestor.js'),'utf8');
+assert.match(html,/Content-Security-Policy/);
+assert.match(html,/script-src 'self'/);
+for(const [name,content] of [['gestor.css',css],['gestor.js',script]]){
+ const hash=createHash('sha256').update(content).digest();
+ assert.ok(html.includes(name+'?v='+hash.toString('hex').slice(0,16)));
+ assert.ok(html.includes('integrity="sha256-'+hash.toString('base64')+'"'));
+}
+assert.match(html,/connect-src https:\/\/protecextintores-api\.eusouods\.workers\.dev/);
+assert.doesNotMatch(html,/<script(?![^>]*src=)[^>]*>/);
+assert.match(script,/const API = 'https:\/\/protecextintores-api\.eusouods\.workers\.dev\/api\/master'/);
+assert.match(script,/https:\/\/eusouods\.github\.io\/ProtecExtintores\//);
+assert.doesNotMatch(script,/sessionStorage|localStorage\.setItem\(['"]protec_master_token/);
+assert.match(script,/querySelector\('#manager-style'\)\?\.sheet/);
+assert.match(css,/theme-reveal-contract/);
+assert.doesNotThrow(()=>new vm.Script(script));
+const body={textContent:''};const win={top:{},self:{}};
+vm.runInNewContext(script,{window:win,document:{body}});
+assert.equal(body.textContent,'Abra o gestor diretamente em uma aba.');
+execFileSync(process.execPath,[resolve(import.meta.dirname,'build-pages-master.mjs')]);
+assert.equal(readFileSync(resolve(dir,'index.html'),'utf8'),html,'build deve ser reproduzível');
+console.log('Gestor Pages: geração, CSP, origem da API, links e bloqueio de iframe verificados.');
