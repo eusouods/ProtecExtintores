@@ -413,7 +413,7 @@ const pagePaths={overview:'/painel',services:'/manutencoes','service-clients':'/
    const result=navigatePanel(target);syncMobileAdminNav(target);return result;
  };
  window.protecPanelHistory=target=>{
-   if(pagePaths[target]&&fromPath(location.pathname)!==target)history.pushState({protecPage:target},'',routeRoot+pagePaths[target]);
+   if(pagePaths[target]&&fromPath(location.pathname)!==target)history.pushState({protecPage:target},'',routeRoot+pagePaths[target]+location.search);
  };
  window.addEventListener('popstate',()=>{
    const route=fromPath(location.pathname);

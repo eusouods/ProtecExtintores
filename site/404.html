@@ -17,8 +17,8 @@
 <script>
 const aliases=['config','configuracoes','painel','manutencoes','extintores','estoque','pecas-precos','clientes','funcionarios','produtos','pedidos','garantias','avaliacoes','acessos','servicos-por-cliente','recebimentos','alertas','relatorios','proximas-manutencoes','dados-e-backup','po-e-envios'];
 const parts=location.pathname.split('/').filter(Boolean),at=parts.findIndex(part=>aliases.includes(part.toLowerCase()));
-if(at>=0){sessionStorage.setItem('__protecPendingRoute','/'+parts[at].toLowerCase());const base='/'+parts.slice(0,at).join('/');location.replace((base==='/'?'':base)+'/index.html');}
-else location.replace('./index.html');
+if(at>=0){sessionStorage.setItem('__protecPendingRoute','/'+parts[at].toLowerCase());const base='/'+parts.slice(0,at).join('/');location.replace((base==='/'?'':base)+'/index.html'+location.search+location.hash);}
+else location.replace('./index.html'+location.search+location.hash);
 </script>
 <noscript><p><a href="./index.html">Abrir a página inicial</a></p></noscript>
 </body>

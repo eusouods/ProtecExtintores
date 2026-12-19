@@ -2,26 +2,30 @@
 // Exemplo: https://nome-do-worker.sua-conta.workers.dev
 window.PROTEC_API_BASE_URL = 'https://protecextintores-api.eusouods.workers.dev';
 
-// Multiempresa: a empresa vem do endereço do site (?empresa=nome-da-empresa) e fica guardada neste
-// navegador. Sem isso, o site abre a empresa principal, exatamente como sempre foi.
+// A empresa é identificada pelo endereço desta aba. A raiz abre a empresa principal,
+// mesmo que outra empresa tenha sido aberta anteriormente no navegador.
 (() => {
   const PRINCIPAL = 'protec';
   const valid = value => /^[a-z0-9][a-z0-9-]{0,40}$/.test(value);
-  let slug = PRINCIPAL;
+  const requested = new URLSearchParams(location.search).getAll('empresa');
+  const asked = (requested[0] || '').trim().toLowerCase();
+  const invalid = requested.length > 1 || (requested.length === 1 && !valid(asked));
+  const slug = invalid ? '' : requested.length ? asked : PRINCIPAL;
   try {
-    const asked = String(new URLSearchParams(location.search).get('empresa') || '').trim().toLowerCase();
     const saved = String(localStorage.getItem('protecextintores_company') || PRINCIPAL);
-    slug = valid(asked) ? asked : (valid(saved) ? saved : PRINCIPAL);
-    if (slug !== (valid(saved) ? saved : PRINCIPAL)) {
+    if (!invalid && slug !== (valid(saved) ? saved : PRINCIPAL)) {
       // Trocou de empresa neste navegador: apaga o acesso anterior para não levar login de uma empresa para outra.
       for (const key of ['protecextintores_session', 'protecextintores_role', 'protecextintores_username', 'protecextintores_customer_session']) {
         localStorage.removeItem(key); sessionStorage.removeItem(key);
       }
     }
-    if (slug === PRINCIPAL) localStorage.removeItem('protecextintores_company'); else localStorage.setItem('protecextintores_company', slug);
-  } catch { /* navegação privada: usa a empresa principal */ }
-  window.PROTEC_COMPANY = slug;
-  if (slug !== PRINCIPAL) window.PROTEC_API_BASE_URL = window.PROTEC_API_BASE_URL.replace(/\/$/, '') + '/t/' + slug;
+    if (!invalid) {
+      if (slug === PRINCIPAL) localStorage.removeItem('protecextintores_company'); else localStorage.setItem('protecextintores_company', slug);
+    }
+  } catch { /* a identificação pelo endereço funciona também sem armazenamento */ }
+  window.PROTEC_COMPANY = invalid ? '__invalid__' : slug;
+  if (invalid) window.PROTEC_API_BASE_URL = '';
+  else if (slug !== PRINCIPAL) window.PROTEC_API_BASE_URL = window.PROTEC_API_BASE_URL.replace(/\/$/, '') + '/t/' + slug;
 })();
 // Client ID OAuth público do Google. Preencha após criar o cliente OAuth Web.
 window.PROTEC_GOOGLE_CLIENT_ID = '';
