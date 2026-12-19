@@ -1,10 +1,11 @@
 // Teste do SITE inteiro: abre a página num navegador simulado ligado à API em memória e confere que
 // ela abre direto na entrada da equipe, sem marca, sem loja e sem área de cliente.
-// Opcional: precisa do jsdom (cd api-cloudflare && npm.cmd install --no-save jsdom) e roda com
+// Opcional: precisa do jsdom (cd api-cloudflare && npm.cmd install --no-save --package-lock=false jsdom@26.1.0) e roda com
 //   node scripts/test-team-only-site.mjs
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import worker from '../api-cloudflare/src/index.js';
 import { makeD1, makeR2 } from './lib/fake-cloudflare.mjs';
 
@@ -29,21 +30,26 @@ class Local extends ResourceLoader {
 let errors = [];
 async function openSite() {
   errors = [];
-const virtualConsole = new VirtualConsole(); virtualConsole.on('jsdomError', e => errors.push(String(e.message || e).slice(0, 160)));
-const opened = await JSDOM.fromFile(new URL('index.html', SITE).pathname, {
+const virtualConsole = new VirtualConsole(); virtualConsole.on('jsdomError', e => errors.push(String(e.cause?.stack || e.detail?.stack || e.message || e).slice(0, 600)));
+const opened = await JSDOM.fromFile(fileURLToPath(new URL('index.html', SITE)), {
   url: BASE, runScripts: 'dangerously', resources: new Local(), pretendToBeVisual: true, virtualConsole,
   beforeParse(w) {
     w.fetch = (input, init = {}) => {
       const url = new URL(typeof input === 'string' ? input : input.url, BASE);
       if (url.origin !== API) return Promise.resolve(new Response('', { status: 404 }));
-      apiCalls.push(init.method || 'GET' + ' ' + url.pathname);
+      apiCalls.push((init.method || 'GET') + ' ' + url.pathname);
       return worker.fetch(new Request(url, init), env, ctx);
     };
     w.matchMedia = w.matchMedia || (() => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
     w.scrollTo = () => {}; w.HTMLElement.prototype.scrollIntoView = () => {};
+    w.HTMLDialogElement.prototype.showModal = function(){this.setAttribute('open','')};
+    w.HTMLDialogElement.prototype.close = function(){this.removeAttribute('open')};
+    if (!('sizes' in w.HTMLLinkElement.prototype)) Object.defineProperty(w.HTMLLinkElement.prototype, 'sizes', {get(){return {value:this.getAttribute('sizes') || ''}}});
     w.IntersectionObserver = w.IntersectionObserver || class { observe() {} unobserve() {} disconnect() {} };
     w.ResizeObserver = w.ResizeObserver || class { observe() {} unobserve() {} disconnect() {} };
     w.structuredClone = globalThis.structuredClone;
+    // Node's Request expects an AbortSignal from its own realm.
+    w.AbortController = globalThis.AbortController;
     Object.defineProperty(w.navigator, 'serviceWorker', { value: { register: async () => ({ addEventListener() {}, update: async () => {} }), ready: new Promise(() => {}), addEventListener() {}, getRegistrations: async () => [], controller: null }, configurable: true });
     w.requestIdleCallback = w.requestIdleCallback || (fn => setTimeout(fn, 1));
   }
@@ -68,7 +74,7 @@ step('nenhuma menção a "Protec" no texto da página');
 const visibleLogos = [...d.querySelectorAll('img')].filter(i => /company-logo|protec/i.test(String(i.getAttribute('src') || '').split('?')[0] + ' ' + i.className)); assert.equal(visibleLogos.length, 0); step('nenhum logo na página');
 assert.equal(d.getElementById('loginBrand').textContent, 'Painel'); step('nome mostrado é o neutro "Painel"');
 assert.ok(!d.querySelector('#login .btn-soft[onclick*="showStore"]') || w.getComputedStyle(d.querySelector('#login .btn-soft[onclick*="showStore"]')).display === 'none'); step('sem botão para voltar à loja');
-assert.ok(![...d.querySelectorAll('link[rel=manifest],link[rel=icon],link[rel=apple-touch-icon]')].some(l => /protec|company-logo/i.test(l.getAttribute('href').split('?')[0])), 'ícones neutros'); step('manifesto e ícones sem marca');
+assert.ok(![...d.querySelectorAll('link[rel=manifest],link[rel=icon],link[rel=apple-touch-icon]')].some(l => /protec|company-logo/i.test(new URL(l.getAttribute('href'), BASE).pathname.split('/').pop())), 'ícones neutros'); step('manifesto e ícones sem marca');
 assert.equal(w.PROTEC_FEATURES.customerArea, false); assert.equal(w.PROTEC_EMPRESA.cnpj, ''); step('configuração sem CNPJ nem contatos');
 
 // a API recusa as rotas do cliente
@@ -86,7 +92,9 @@ const user = d.querySelector('#login input[type=text], #login input[name=usernam
 assert.ok(user && pass, 'campos de login');
 user.value = 'admin'; pass.value = 'Senha-Principal-123';
 (d.querySelector('#login form') || user.form).dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
-await until(() => visible('dashboard'), 'painel do administrador'); step('login do administrador abre o painel');
+try { await until(() => visible('dashboard'), 'painel do administrador'); }
+catch (error) { error.message += '\nlogin: ' + d.getElementById('loginError')?.textContent + '\nrequisições: ' + apiCalls.join(', '); throw error; }
+step('login do administrador abre o painel');
 const nav = [...d.querySelectorAll('.side-nav button')].filter(b => w.getComputedStyle(b).display !== 'none' && !b.hidden).map(b => b.textContent.trim());
 for (const gone of ['Produtos da loja', 'Pedidos', 'Garantias', 'Avaliações']) assert.ok(!nav.some(t => t.includes(gone)), gone + ' deveria sumir do menu');
 for (const kept of ['Manutenções', 'Extintores', 'Funcionários', 'Configurações']) assert.ok(nav.some(t => t.includes(kept)), kept + ' deveria continuar no menu');

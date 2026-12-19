@@ -166,19 +166,24 @@
 
   const siteLink = c => 'https://eusouods.github.io/ProtecExtintores/' + (c.is_principal ? '' : '?empresa=' + encodeURIComponent(c.slug));
 
-  async function copy(text, done = 'Copiado') {
-    try { await navigator.clipboard.writeText(text); toast(done); }
-    catch { dialog({ title: 'Copie o texto', fields: [{ name: 'text', label: 'Texto', value: text }], submit: 'Fechar', onSubmit: async () => {} }); }
+  async function copy(text, done = 'Copiado', showFallback = true) {
+    try { await navigator.clipboard.writeText(text); toast(done); return true; }
+    catch {
+      if (showFallback) dialog({ title: 'Copie o texto', fields: [{ name: 'text', label: 'Texto', value: text }], submit: 'Fechar', onSubmit: async () => {} });
+      return false;
+    }
   }
 
   function showCredentials(company, username, password) {
     const message = 'Acesso ao painel ' + company.name + '\nLink: ' + siteLink(company) + '\nUsuário: ' + username + '\nSenha temporária: ' + password + '\nTroque a senha após o primeiro acesso.';
-    copy(message, 'Credenciais copiadas');
-    dialog({ title: 'Credenciais para repassar', intro: 'A senha aparece somente agora e já foi copiada.', fields: [
+    dialog({ title: 'Credenciais para repassar', intro: 'A senha aparece somente agora. Confira e copie as credenciais exibidas.', fields: [
       { name: 'link', label: 'Link do painel', value: siteLink(company), required: false },
       { name: 'username', label: 'Usuário', value: username, required: false },
       { name: 'password', label: 'Senha temporária', value: password, required: false }
     ], submit: 'Fechar', onSubmit: async () => {} });
+    copy(message, 'Credenciais copiadas', false).then(copied => {
+      if (!copied) toast('Não foi possível copiar automaticamente. Copie as credenciais exibidas.');
+    });
   }
 
   // ---------- Planos ----------

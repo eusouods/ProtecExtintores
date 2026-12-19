@@ -26,6 +26,24 @@ object Api {
         val error: String get() = json.str("error")
     }
 
+    internal fun parseResponse(code: Int, text: String): ApiResult {
+        val json = try {
+            JSONObject(text)
+        } catch (_: Exception) {
+            try {
+                JSONObject().put("items", JSONArray(text))
+            } catch (_: Exception) {
+                // A successful status with an invalid body is not application data.
+                // Preserve the original error status for unsuccessful requests.
+                return ApiResult(
+                    if (code in 200..299) 502 else code,
+                    JSONObject().put("error", "Resposta inválida do servidor. Tente novamente.")
+                )
+            }
+        }
+        return ApiResult(code, json)
+    }
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
@@ -39,12 +57,7 @@ object Api {
         try {
             client.newCall(request).execute().use { response ->
                 val text = response.body?.string().orEmpty()
-                val json = try {
-                    JSONObject(text)
-                } catch (e: Exception) {
-                    runCatching { JSONObject().put("items", JSONArray(text)) }.getOrDefault(JSONObject())
-                }
-                ApiResult(response.code, json)
+                parseResponse(response.code, text)
             }
         } catch (e: IOException) {
             ApiResult(0, JSONObject().put("error", "Sem conexão com o servidor. Verifique a internet e tente de novo."))

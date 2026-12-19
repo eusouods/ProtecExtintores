@@ -99,7 +99,7 @@ node scripts/test-billing.mjs          # planos, cobranças, bloqueio por atraso
 node scripts/test-identity.mjs         # identidade em branco, limpeza única, logo do dono e rotas de cliente fechadas
 ```
 
-`scripts/test-site-navigation.mjs` precisa do Chrome instalado. `scripts/test-team-only-site.mjs` e `scripts/test-master-panel-ui.mjs` são opcionais e precisam do jsdom (`npm.cmd install --no-save jsdom` dentro de `api-cloudflare`). `scripts/test-offline-api.mjs` usa somente uma API local de testes; não aponte para dados reais.
+`scripts/test-site-navigation.mjs` precisa do Chrome instalado. Os testes de interface que usam jsdom são opcionais e precisam da versão compatível (`npm.cmd install --no-save --package-lock=false jsdom@26.1.0` dentro de `api-cloudflare`). `scripts/test-offline-api.mjs` usa somente uma API local de testes; não aponte para dados reais.
 
 ## Observação
 

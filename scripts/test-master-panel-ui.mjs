@@ -1,6 +1,6 @@
 // Teste da PÁGINA de gestão (clica nos botões num navegador simulado, ligado à API em memória).
 // Opcional: precisa do jsdom, que não faz parte do projeto. Para rodar:
-//   cd api-cloudflare && npm.cmd install --no-save jsdom && cd .. && node scripts/test-master-panel-ui.mjs
+//   cd api-cloudflare && npm.cmd install --no-save --package-lock=false jsdom@26.1.0 && cd .. && node scripts/test-master-panel-ui.mjs
 import { createRequire } from 'node:module';
 let JSDOM;
 try { ({ JSDOM } = createRequire(new URL('../api-cloudflare/package.json', import.meta.url))('jsdom')); }
@@ -92,11 +92,19 @@ assert.deepEqual([...d.querySelectorAll('.cards:not(.money) .stat')].map(s=>s.te
 cbtn('Reativar').click(); await until(()=>card().querySelector('.badge').textContent==='Ativa'&&cbtn('Bloquear'),'reativada'); step('reativar');
 
 // 7. senha do admin
+const copyNormally=w.navigator.clipboard.writeText;
+w.navigator.clipboard.writeText=async()=>{throw Error('Área de transferência indisponível')};
 cbtn('Gerar nova senha').click(); await until(()=>d.querySelector('dialog[open]'),'confirmação da nova senha');
 submit(d.querySelector('dialog form'));
 await until(()=>[...d.querySelectorAll('dialog')].find(x=>x.textContent.includes('Credenciais para repassar')),'nova senha gerada');
 const generatedPassword=dlgInput('password').value;
 assert.ok(generatedPassword.length >= 8); step('gerar nova senha apresenta as credenciais');
+await until(()=>[...d.querySelectorAll('.toast')].some(t=>t.textContent.includes('Não foi possível copiar automaticamente')),'aviso de cópia manual');
+assert.equal(d.querySelectorAll('dialog').length,1,'falha de cópia não deve abrir outro diálogo');
+assert.doesNotMatch(d.querySelector('dialog').textContent,/já foi copiada/);
+assert.equal(dlgInput('password').value,generatedPassword,'a senha deve continuar disponível');
+step('credenciais permanecem visíveis e aviso é correto se cópia falhar');
+w.navigator.clipboard.writeText=copyNormally;
 const loginNew=await worker.fetch(new Request('https://api.teste/t/sul-extintores/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'dono',password:generatedPassword})}),env,ctx); assert.equal(loginNew.status,200); step('a nova senha realmente funciona no login da empresa');
 submit(d.querySelector('dialog form')); await until(()=>!d.querySelector('dialog'),'nova senha fechada');
 

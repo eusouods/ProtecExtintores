@@ -62,7 +62,7 @@ async function overview(env) {
   for (const c of companies) out.push({ ...c, is_principal: c.id === BASE_COMPANY_ID, stats: await statsOf(env, c), billing: billing.perCompany.get(c.id) ?? null });
   const summary = { total: out.length, active: 0, suspended: 0, archived: 0, failed: 0, billing: billing.summary };
   for (const c of out) { if (c.status === 'active') summary.active++; else if (c.status === 'suspended') summary.suspended++; else if (c.status === 'archived') summary.archived++; else summary.failed++; }
-  return { summary, today: billing.today, siteUrl: env.SITE_URL || 'https://painel-extintores.eusouods.workers.dev/', companies: out };
+  return { summary, today: billing.today, siteUrl: env.SITE_URL || 'https://eusouods.github.io/ProtecExtintores/', companies: out };
 }
 
 const validName = name => name.length >= 2 && name.length <= 80;

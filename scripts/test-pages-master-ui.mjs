@@ -1,4 +1,4 @@
-// Opcional: npm install --no-save jsdom dentro de api-cloudflare.
+// Opcional: npm install --no-save --package-lock=false jsdom@26.1.0 dentro de api-cloudflare.
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -36,12 +36,16 @@ const link=[...d.querySelectorAll('.company a')].find(a=>a.textContent==='Abrir 
 assert.equal(link.href,'https://eusouods.github.io/ProtecExtintores/');
 const button=(root,text)=>[...root.querySelectorAll('button')].find(b=>b.textContent.trim()===text);
 const submit=form=>form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+w.navigator.clipboard.writeText=async()=>{throw Error('Área de transferência indisponível')};
 button(d,'Nova empresa').click();await until(()=>d.querySelector('dialog[open]'),'nova empresa');
 for(const [name,value] of Object.entries({name:'Empresa teste',slug:'empresa-teste',adminUser:'dono',adminPassword:'Senha-Forte-123'}))d.querySelector('dialog [name="'+name+'"]').value=value;
 submit(d.querySelector('dialog form'));
 await until(()=>d.querySelectorAll('.company').length===2,'empresa criada');
 await until(()=>d.querySelector('dialog')?.textContent.includes('Credenciais para repassar'),'credenciais');
 assert.equal(d.querySelector('dialog [name=link]').value,'https://eusouods.github.io/ProtecExtintores/?empresa=empresa-teste');
+await until(()=>[...d.querySelectorAll('.toast')].some(t=>t.textContent.includes('Não foi possível copiar automaticamente')),'aviso de cópia manual');
+assert.equal(d.querySelectorAll('dialog').length,1,'uma falha de cópia deve manter um único diálogo de credenciais');
+assert.doesNotMatch(d.querySelector('dialog').textContent,/já foi copiada/);
 submit(d.querySelector('dialog form'));await until(()=>!d.querySelector('dialog'),'fechar credenciais');
 const card=()=>[...d.querySelectorAll('.company')].find(c=>c.textContent.includes('empresa-teste'));
 button(card(),'Renomear').click();await until(()=>d.querySelector('dialog[open]'),'renomear');

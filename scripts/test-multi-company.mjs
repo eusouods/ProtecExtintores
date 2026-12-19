@@ -101,6 +101,20 @@ await test('Empresa inexistente, suspensa ou com defeito', async () => {
   env.DB.raw.exec("UPDATE companies SET status='active' WHERE slug='empresa-c'");
   await must(call('/t/empresa-c/api/capabilities'));
 });
+await test('Links de empresas usam GitHub por padrão e respeitam SITE_URL configurado', async () => {
+  let response = await call('/t/empresa-b/');
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('Location'), 'https://eusouods.github.io/ProtecExtintores/?empresa=empresa-b');
+  env.SITE_URL = 'https://site.exemplo/painel/?origem=externa';
+  try {
+    response = await call('/t/empresa-b/');
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('Location'), 'https://site.exemplo/painel/?origem=externa&empresa=empresa-b');
+    env.SITE_URL = 'https://site.exemplo/painel/?origem=externa#inicio';
+    response = await call('/t/empresa-b/');
+    assert.equal(response.headers.get('Location'), 'https://site.exemplo/painel/?origem=externa&empresa=empresa-b#inicio');
+  } finally { delete env.SITE_URL; }
+});
 
 // ── 5. dados ────────────────────────────────────────────────────────────────────────────────
 const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -189,11 +203,11 @@ await test('Arquivos: listagem da principal não enxerga arquivos das outras (e 
 });
 
 // ── 7. cadastro de clientes da loja e backup/restauração ────────────────────────────────────
-await test('Área pública: as rotas de cliente e acompanhamento ficam disponíveis em todas as empresas', async () => {
+await test('Área pública desativada: rotas de clientes ficam indisponíveis em todas as empresas', async () => {
   for (const path of ['', '/t/empresa-b', '/t/empresa-c', '/t/protec']) {
-    await must(call(path + '/api/customer/register', { method: 'POST', body: {} }), 400);
-    await must(call(path + '/api/customer/login', { method: 'POST', body: {} }), 401);
-    assert.notEqual((await call(path + '/api/public/orders', { method: 'POST', body: {} })).status, 404);
+    await must(call(path + '/api/customer/register', { method: 'POST', body: {} }), 404);
+    await must(call(path + '/api/customer/login', { method: 'POST', body: {} }), 404);
+    await must(call(path + '/api/public/orders', { method: 'POST', body: {} }), 404);
     await must(call(path + '/api/public/track?code=INEXISTENTE'), 404);
   }
 });

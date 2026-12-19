@@ -42,7 +42,7 @@ const REFERENCE_PATTERN = /\b(?:(?<!\bDO\s+)UPDATE|FROM|JOIN|INTO|TABLE(?:\s+IF\
 const ON_PATTERN = /\bON\s+"?([A-Za-z_][A-Za-z0-9_]*)"?\s*\(/gi;
 const PRAGMA_PATTERN = /\bPRAGMA\s+([A-Za-z_]+)\s*(?:\(\s*"?([A-Za-z_][A-Za-z0-9_]*)"?\s*\))?/gi;
 
-// Recursos por empresa. A área pública fica ativa por padrão, em sintonia com o site estático.
+// Recursos por empresa. A área pública de clientes está desativada, em sintonia com o site da equipe.
 // Uma empresa poderá receber regras próprias nesta função quando houver planos com recursos distintos.
 export const featuresFor = () => ({ customerArea: false });
 const CUSTOMER_PATHS = [/^\/api\/customer(\/|$)/, /^\/api\/public\/(orders|reviews|track)\/?$/];
@@ -240,8 +240,9 @@ export async function resolveCompany(request, env) {
   if (company.status === 'archived') return fail('Esta empresa está arquivada.', 403);
   if (company.status !== 'active') return fail('Empresa indisponível no momento.', 503);
   if (rest === '/' && company.id !== BASE_COMPANY_ID) {
-    const site = env.SITE_URL || 'https://painel-extintores.eusouods.workers.dev/';
-    return { response: Response.redirect(site + (site.includes('?') ? '&' : '?') + 'empresa=' + company.slug, 302) };
+    const site = new URL(env.SITE_URL || 'https://eusouods.github.io/ProtecExtintores/');
+    site.searchParams.set('empresa', company.slug);
+    return { response: Response.redirect(site.toString(), 302) };
   }
   url.pathname = rest;
   return { request: new Request(url.toString(), request), env: buildTenantEnv(env, company) };

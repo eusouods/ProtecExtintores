@@ -81,7 +81,12 @@ await test('Visão geral: resumo, empresa principal com números e link do site'
   await must(call('/api/login', { method: 'POST', body: { username: 'admin', password: 'Senha-Principal-123' } })); // em produção a principal já tem dados
   const r = await must(call('/api/master/companies', { bearer: token }));
   assert.deepEqual(counts(r.summary), { total: 1, active: 1, suspended: 0, archived: 0, failed: 0 });
-  assert.match(r.siteUrl, /^https:\/\/.+\/$/);
+  assert.equal(r.siteUrl, 'https://eusouods.github.io/ProtecExtintores/');
+  env.SITE_URL = 'https://site.exemplo/painel/';
+  try {
+    const custom = await must(call('/api/master/companies', { bearer: token }));
+    assert.equal(custom.siteUrl, env.SITE_URL, 'configuração explícita mantém prioridade');
+  } finally { delete env.SITE_URL; }
   const [principal] = r.companies;
   assert.equal(principal.slug, 'protec'); assert.equal(principal.is_principal, true);
   assert.ok(principal.stats && principal.stats.clients >= 0 && principal.stats.services >= 0 && principal.stats.employees >= 0);

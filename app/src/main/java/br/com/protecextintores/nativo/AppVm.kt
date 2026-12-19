@@ -11,6 +11,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -922,23 +924,25 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             busy = true
             busyText = "Preparando vídeo…"
+            var pickedFile: File? = null
             try {
                 val dir = File(context.cacheDir, "videos").apply { mkdirs() }
-                val file = File(dir, "pick-" + System.currentTimeMillis() + ".mp4")
-                val mime = context.contentResolver.getType(uri) ?: "video/mp4"
-                val copied = withContext(Dispatchers.IO) {
-                    try {
-                        context.contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { output -> input.copyTo(output) } }
-                        true
-                    } catch (e: Exception) {
-                        false
+                val file = File(dir, "pick-" + UUID.randomUUID() + ".mp4")
+                val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull() ?: "video/mp4"
+                val copyStatus = withContext(Dispatchers.IO) {
+                    val coroutineContext = currentCoroutineContext()
+                    copyLimitedVideo({ context.contentResolver.openInputStream(uri) }, file, onCreated = { pickedFile = file }) {
+                        coroutineContext.ensureActive()
                     }
                 }
-                if (!copied) {
-                    message = "Não foi possível abrir o vídeo escolhido."
+                if (copyStatus != VideoCopyStatus.OK) {
+                    message = if (copyStatus == VideoCopyStatus.TOO_LARGE) "O vídeo ultrapassa 50 MB." else "Não foi possível abrir o vídeo escolhido."
                     return@launch
                 }
                 finishVideo(key, file, mime, uri.lastPathSegment?.substringAfterLast('/') ?: file.name)
+            } catch (cancelled: CancellationException) {
+                pickedFile?.delete()
+                throw cancelled
             } finally {
                 busy = false
             }
@@ -967,6 +971,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         val size = file.length()
         if (size <= 0L) {
             message = "O vídeo está vazio."
+            file.delete()
             return
         }
         if (size > 50L * 1024 * 1024) {
@@ -978,6 +983,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         val seconds = withContext(Dispatchers.IO) { durationOf(file) }
         if (seconds <= 0.0) {
             message = "Não foi possível ler a duração do vídeo."
+            file.delete()
             return
         }
         if (seconds > 60.0) {
