@@ -55,7 +55,18 @@ object Api {
 
     private suspend fun exec(request: Request): ApiResult = withContext(Dispatchers.IO) {
         try {
-            client.newCall(request).execute().use { response ->
+            val authorization = request.header("Authorization")
+            val routed = if (authorization != null) {
+                val token = authorization.removePrefix("Bearer ")
+                val scope = Store.scopeForToken(token)
+                    ?: return@withContext ApiResult(401, JSONObject().put("error", "Sessão sem empresa identificada. Entre novamente."))
+                val home = BASE.toHttpUrl()
+                if (request.url.scheme != home.scheme || request.url.host != home.host || request.url.port != home.port ||
+                    !request.url.encodedPath.startsWith("/api/"))
+                    return@withContext ApiResult(400, JSONObject().put("error", "Endereço da API inválido."))
+                request.newBuilder().url(request.url.newBuilder().encodedPath(scope.routeApiPath(request.url.encodedPath)).build()).build()
+            } else request
+            client.newCall(routed).execute().use { response ->
                 val text = response.body?.string().orEmpty()
                 parseResponse(response.code, text)
             }
@@ -64,9 +75,9 @@ object Api {
         }
     }
 
-    suspend fun login(username: String, password: String): ApiResult {
+    internal suspend fun login(username: String, password: String, scope: CompanyScope): ApiResult {
         val body = JSONObject().put("username", username).put("password", password).toString().toRequestBody(jsonType)
-        return exec(Request.Builder().url("$BASE/api/login").post(body).build())
+        return exec(Request.Builder().url("$BASE${scope.apiPrefix}/api/login").post(body).build())
     }
 
     suspend fun bootstrap(token: String): ApiResult =
@@ -102,8 +113,9 @@ object Api {
     suspend fun downloadEvidence(token: String, address: String, file: File): Boolean = withContext(Dispatchers.IO) {
         val home = BASE.toHttpUrl()
         val url = address.toHttpUrlOrNull() ?: return@withContext false
+        val scope = Store.scopeForToken(token) ?: return@withContext false
         if (url.host != home.host || url.scheme != home.scheme || url.port != home.port ||
-            !url.encodedPath.startsWith("/media/service-media/") || token.isEmpty()) return@withContext false
+            !url.encodedPath.startsWith(scope.apiPrefix + "/media/service-media/") || token.isEmpty()) return@withContext false
         try {
             mediaClient.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build()).execute().use { response ->
                 val body = response.body ?: return@use false

@@ -7,9 +7,29 @@ import java.util.UUID
 /** Guarda no aparelho o login, a última lista de serviços e o tema escolhido. */
 object Store {
     private lateinit var prefs: SharedPreferences
+    private val tokenScopes = java.util.concurrent.ConcurrentHashMap<String, CompanyScope>()
 
-    fun init(context: Context) {
+    @Synchronized fun init(context: Context) {
         prefs = context.getSharedPreferences("protec", Context.MODE_PRIVATE)
+        val token = token
+        val slug = prefs.getString("companySlug", "").orEmpty()
+        if (token.isNotBlank()) {
+            val scope = if (slug.isBlank()) CompanyScope.PRIMARY else runCatching { CompanyScope.secondary(slug) }.getOrNull()
+            val known = tokenScopes[token]
+            if (scope == null || (known != null && known.slug != scope.slug)) clearSession()
+            else tokenScopes.putIfAbsent(token, scope)
+        }
+    }
+
+    internal fun scopeForToken(token: String): CompanyScope? = tokenScopes[token]
+
+    @Synchronized internal fun beginSession(token: String, scope: CompanyScope): Boolean {
+        if (token.isBlank()) return false
+        tokenScopes[token]?.let { if (it.slug != scope.slug) return false }
+        val saved = prefs.edit().remove("profile").remove("portalRole").remove("portalState")
+            .putString("token", token).putString("companySlug", scope.slug.orEmpty()).commit()
+        if (saved) tokenScopes[token] = scope
+        return saved
     }
 
     var token: String
@@ -48,7 +68,7 @@ object Store {
             return id
         }
 
-    fun clearSession() {
-        prefs.edit().remove("token").remove("profile").remove("portalRole").remove("portalState").apply()
+    @Synchronized fun clearSession() {
+        prefs.edit().remove("token").remove("profile").remove("portalRole").remove("portalState").remove("companySlug").apply()
     }
 }

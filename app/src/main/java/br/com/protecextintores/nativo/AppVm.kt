@@ -117,21 +117,28 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     // ---------- entrar e atualizar ----------
 
-    fun login(user: String, pass: String) {
+    fun login(user: String, pass: String, company: String = "") {
+        if (busy) return
         if (user.isBlank() || pass.isEmpty()) {
             message = "Informe usuário e senha."
             return
         }
+        val slug = company.trim().lowercase(java.util.Locale.ROOT)
+        val scope = if (slug.isEmpty()) CompanyScope.PRIMARY else runCatching { CompanyScope.secondary(slug) }.getOrNull()
+        if (scope == null) { message = "Código da empresa inválido. Confira o endereço informado pelo administrador."; return }
         viewModelScope.launch {
             busy = true
             busyText = "Entrando…"
             try {
-                val r = Api.login(user.trim(), pass)
+                val r = Api.login(user.trim(), pass, scope)
                 if (!r.ok) {
                     message = r.error.ifEmpty { "Não foi possível entrar." }
                     return@launch
                 }
-                Store.token = r.json.str("token")
+                if (!Store.beginSession(r.json.str("token"), scope)) {
+                    message = "Não foi possível guardar a sessão com segurança."
+                    return@launch
+                }
                 when (r.json.str("role")) {
                     "employee" -> {
                         busyText = "Carregando serviços…"
@@ -212,12 +219,13 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     private fun refreshRegistrationQueue() {
         val token = Store.token
+        val scope = Store.scopeForToken(token) ?: return
         val account = registrationAccount
         if (token.isBlank() || account.isBlank()) { registrationQueueStatus = ""; return }
         viewModelScope.launch {
             val counts = withContext(Dispatchers.IO) {
                 draftLock.withLock {
-                    val keys = drafts.keys("queue:" + registrationAccountKey(account) + ":")
+                    val keys = drafts.keys("queue:" + scope.queueAccountKey(Api.BASE, account) + ":")
                     val conflicts = keys.mapNotNull { key -> runCatching { drafts.read(key) }.getOrNull()?.takeIf { it.optBoolean("conflict") } }
                     Triple(keys.size, conflicts.size, conflicts.firstOrNull()?.optString("error").orEmpty())
                 }
@@ -232,12 +240,14 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     internal fun retryRegistrationConflicts() {
+        val token = Store.token
+        val scope = Store.scopeForToken(token) ?: return
         val account = registrationAccount
         if (account.isBlank()) return
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 draftLock.withLock {
-                    for (key in drafts.keys("queue:" + registrationAccountKey(account) + ":")) {
+                    for (key in drafts.keys("queue:" + scope.queueAccountKey(Api.BASE, account) + ":")) {
                         val item = runCatching { drafts.read(key) }.getOrNull() ?: continue
                         if (item.optBoolean("conflict")) {
                             item.remove("conflict")
@@ -256,6 +266,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         val registration = screen as? Screen.Registration ?: return
         if (busy) return
         val token = Store.token
+        val scope = Store.scopeForToken(token) ?: return
         val admin = portalRole == "admin"
         val path = if (admin) "/api/offline/admin/registration-catalog" else "/api/offline/bootstrap"
         busy = true
@@ -281,7 +292,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                 }
                 if (response.ok) runCatching { withContext(Dispatchers.IO) { draftLock.withLock { drafts.write(catalogKey, catalogData) } } }
                 if (registrationAccount != catalog.account) {
-                    val saved = runCatching { withContext(Dispatchers.IO) { draftLock.withLock { drafts.read(catalog.account) } } }
+                    val saved = runCatching { withContext(Dispatchers.IO) { draftLock.withLock { drafts.read(scope.draftKey(catalog.account)) } } }
                     if (token != Store.token || screen != registration) return@launch
                     if (saved.isFailure) {
                         registrationError = "O rascunho deste aparelho não pôde ser aberto. Tente novamente."
@@ -314,14 +325,16 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         registrationError = ""
         registrationSaved = false
         val account = registrationAccount
+        val token = Store.token
+        val scope = Store.scopeForToken(token) ?: return
         if (account.isBlank() || waitingToSaveDraft) return
         waitingToSaveDraft = true
         viewModelScope.launch {
             // Save the newest snapshot when writes are already queued by fast typing.
-            while (registrationAccount == account && !busy) {
+            while (Store.token == token && registrationAccount == account && !busy) {
                 val snapshot = registrationDraft
-                val saved = persistRegistration(account, snapshot)
-                if (registrationAccount != account) break
+                val saved = persistRegistration(scope, account, snapshot)
+                if (Store.token != token || registrationAccount != account) break
                 if (registrationDraft === snapshot) {
                     registrationSaved = saved
                     if (!saved) registrationError = "Não foi possível salvar o rascunho neste aparelho."
@@ -352,6 +365,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         val catalog = registrationCatalog ?: return
         if (busy) return
         val token = Store.token
+        val scope = Store.scopeForToken(token) ?: return
         val account = catalog.account
         val admin = portalRole == "admin"
         var draft = registrationDraft
@@ -385,10 +399,11 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         registrationError = ""
         viewModelScope.launch {
             try {
-                if (!persistRegistration(account, draft)) {
+                if (!persistRegistration(scope, account, draft)) {
                     registrationError = "Não foi possível gravar a ordem neste aparelho. O envio não foi iniciado."
                     return@launch
                 }
+                if (token != Store.token || screen != registration) return@launch
                 registrationDraft = draft
                 registrationSaved = true
                 val response = Api.registerService(token, admin, operation)
@@ -398,7 +413,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 if (response.ok && response.json.optBoolean("ok")) {
-                    val removed = runCatching { withContext(Dispatchers.IO) { draftLock.withLock { drafts.clear(account) } } }
+                    val removed = runCatching { withContext(Dispatchers.IO) { draftLock.withLock { drafts.clear(scope.draftKey(account)) } } }
                         .getOrDefault(false)
                     val service = response.json.optJSONObject("service")
                     val code = service?.str("code").orEmpty()
@@ -421,10 +436,10 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                     }
                 } else if (response.code == 0) {
                     val operationId = JSONObject(operation).str("id")
-                    val queueKey = "queue:" + registrationAccountKey(account) + ":" + operationId
+                    val queueKey = "queue:" + scope.queueAccountKey(Api.BASE, account) + ":" + operationId
                     val saved = withContext(Dispatchers.IO) {
                         draftLock.withLock {
-                            drafts.write(queueKey, JSONObject().put("operation", operation).put("admin", admin)) && drafts.clear(account)
+                            drafts.write(queueKey, JSONObject().put("operation", operation).put("admin", admin)) && drafts.clear(scope.draftKey(account))
                         }
                     }
                     if (!saved) {
@@ -439,7 +454,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                     screen = registration.parent
                 } else if (response.code in 400..499 && !response.json.optBoolean("retry")) {
                     val editable = JSONObject(draft.toString()).apply { remove("pendingOperation") }
-                    if (persistRegistration(account, editable)) registrationDraft = editable
+                    if (persistRegistration(scope, account, editable)) registrationDraft = editable
                     registrationError = response.error.ifEmpty { "A API recusou esta ordem. Confira os dados." }
                     if (response.json.optBoolean("dataReset")) registrationCatalog = null
                 } else {
@@ -461,8 +476,8 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun persistRegistration(account: String, draft: JSONObject): Boolean = runCatching {
-        withContext(Dispatchers.IO) { draftLock.withLock { drafts.write(account, draft) } }
+    private suspend fun persistRegistration(scope: CompanyScope, account: String, draft: JSONObject): Boolean = runCatching {
+        withContext(Dispatchers.IO) { draftLock.withLock { drafts.write(scope.draftKey(account), draft) } }
     }.getOrDefault(false)
 
     internal fun saveAdminReview(service: JSONObject, updates: JSONObject, done: () -> Unit) {
@@ -777,7 +792,8 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     /** Devolve a nova versão do serviço, ou null se o servidor recusou (a mensagem já foi mostrada). */
-    private suspend fun handle(r: Api.ApiResult): String? {
+    private suspend fun handle(token: String, r: Api.ApiResult): String? {
+        if (token != Store.token) return null
         if (r.ok) {
             applyUpdate(r.json)
             return r.json.optJSONObject("service")?.str("syncVersion") ?: ""
@@ -793,7 +809,8 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     private suspend fun runOp(serviceId: String, kind: String, payload: JSONObject, version: String): String? {
         val op = baseOp(serviceId, kind, payload, version) ?: return null
-        return handle(Api.sync(Store.token, op))
+        val token = Store.token
+        return handle(token, Api.sync(token, op))
     }
 
     private suspend fun runMedia(serviceId: String, need: NeedVideo, info: VideoInfo, version: String): String? {
@@ -807,7 +824,8 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             .put("sha256", info.sha256)
             .put("size", info.size)
         val op = baseOp(serviceId, "media", payload, version) ?: return null
-        return handle(Api.media(Store.token, op, info.file, info.mime, info.name))
+        val token = Store.token
+        return handle(token, Api.media(token, op, info.file, info.mime, info.name))
     }
 
     private fun single(svc: Svc, kind: String, payload: JSONObject, done: String) {

@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 internal fun registrationTokenKey(token: String): String = MessageDigest.getInstance("SHA-256")
     .digest(token.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
-internal fun registrationAccountKey(account: String): String = registrationTokenKey(Api.BASE + "|" + account)
+internal fun registrationAccountKey(account: String): String = CompanyScope.PRIMARY.queueAccountKey(Api.BASE, account)
 
 internal fun scheduleRegistrationSync(context: Context) {
     val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -35,6 +35,7 @@ class RegistrationSyncWorker(context: Context, params: WorkerParameters) : Corou
         Store.init(applicationContext)
         val token = Store.token
         if (token.isBlank()) return Result.success()
+        val scope = Store.scopeForToken(token) ?: return Result.success()
         val vault = RegistrationDraftStore(applicationContext)
         val admin = Store.portalRole == "admin"
         val path = if (admin) "/api/offline/admin/registration-catalog" else "/api/offline/bootstrap"
@@ -42,7 +43,7 @@ class RegistrationSyncWorker(context: Context, params: WorkerParameters) : Corou
         if (!identity.ok) return if (identity.code == 401 || identity.code == 403) Result.success() else Result.retry()
         val account = RegistrationCatalog(identity.json).account
         if (account.isBlank() || Store.token != token) return Result.success()
-        val prefix = "queue:" + registrationAccountKey(account) + ":"
+        val prefix = "queue:" + scope.queueAccountKey(Api.BASE, account) + ":"
         for (key in vault.keys(prefix)) {
             if (Store.token != token) return Result.success()
             val item = try { vault.read(key) } catch (_: Exception) { return Result.retry() } ?: continue

@@ -100,8 +100,8 @@ fun AppRoot(vm: AppVm, onRecord: (String) -> Unit, onPick: (String) -> Unit) {
                 key(base) {
                     when (base) {
                         Screen.Login -> LoginScreen(vm)
-                        Screen.Home -> workspace.SaveableStateProvider("employee:${Store.token.hashCode()}") { HomeScreen(vm) }
-                        Screen.Portal -> workspace.SaveableStateProvider("portal:${Store.token.hashCode()}") { PortalScreen(vm) }
+                        Screen.Home -> workspace.SaveableStateProvider("employee:${registrationTokenKey(Store.token)}") { HomeScreen(vm) }
+                        Screen.Portal -> workspace.SaveableStateProvider("portal:${registrationTokenKey(Store.token)}") { PortalScreen(vm) }
                         else -> Unit
                     }
                 }
@@ -153,6 +153,7 @@ private fun MessageBar(vm: AppVm) {
 
 @Composable
 fun LoginScreen(vm: AppVm) {
+    var company by rememberSaveable { mutableStateOf("") }
     var user by rememberSaveable { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
@@ -182,9 +183,14 @@ fun LoginScreen(vm: AppVm) {
                 Text("Bem-vindo de volta.", fontSize = 30.sp, lineHeight = 36.sp,
                     letterSpacing = (-1.05).sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(14.dp))
-                Text("Entre com o acesso fornecido pelo administrador. Seu painel é identificado automaticamente.",
+                Text("Informe o código da empresa e o acesso fornecido pelo administrador. Para a empresa principal, deixe o código vazio.",
                     fontSize = 14.sp, lineHeight = 23.sp, color = colors.onSurfaceVariant)
                 Spacer(Modifier.height(28.dp))
+                OutlinedTextField(value = company, onValueChange = { company = it },
+                    label = { Text("Código da empresa") }, placeholder = { Text("Ex.: minha-empresa") },
+                    singleLine = true, shape = RoundedCornerShape(10.dp), colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(18.dp))
                 Text("Usuário", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -207,14 +213,14 @@ fun LoginScreen(vm: AppVm) {
                     shape = RoundedCornerShape(10.dp), colors = fieldColors,
                     visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { vm.login(user, pass) }),
+                    keyboardActions = KeyboardActions(onDone = { vm.login(user, pass, company) }),
                     trailingIcon = {
                         ExpressiveTextButton(onClick = { show = !show }) { Text(if (show) "Ocultar" else "Mostrar") }
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(20.dp))
-                PrimaryButton("Entrar", modifier = Modifier.height(52.dp), enabled = !vm.busy) { vm.login(user, pass) }
+                PrimaryButton("Entrar", modifier = Modifier.height(52.dp), enabled = !vm.busy) { vm.login(user, pass, company) }
                 Spacer(Modifier.height(19.dp))
                 androidx.compose.material3.HorizontalDivider(color = colors.outline)
                 Spacer(Modifier.height(15.dp))
