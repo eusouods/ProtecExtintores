@@ -132,7 +132,10 @@ fun PortalScreen(vm: AppVm) {
         if (!admin) sellerMore.forEachIndexed { index, tab ->
             add(PanelAction(tab.title, tab.icon) { page = index + 4 })
         }
-        if (admin) add(PanelAction("Sair do painel", PanelIcon.Exit) { vm.logout() })
+        if (admin) {
+            if (vm.canReturnToMaster) add(PanelAction("Trocar empresa", PanelIcon.People) { vm.returnToMaster() })
+            add(PanelAction("Sair do painel", PanelIcon.Exit) { vm.logout() })
+        }
         else addAll(panelActions(vm, refresh))
     }
     val title = when {

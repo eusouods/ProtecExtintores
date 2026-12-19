@@ -27,6 +27,7 @@ import java.util.UUID
 
 sealed class Screen {
     object Login : Screen()
+    object Master : Screen()
     object Home : Screen()
     object Portal : Screen()
     data class Detail(val id: String) : Screen()
@@ -34,7 +35,13 @@ sealed class Screen {
     data class Registration(val parent: Screen) : Screen()
 }
 
+internal data class MasterCompany(val id: Int, val slug: String, val name: String)
+
 class AppVm(app: Application) : AndroidViewModel(app) {
+    // The management session deliberately stays in memory, never SharedPreferences.
+    private var masterToken: String? = null
+    internal var masterCompanies by mutableStateOf<List<MasterCompany>>(emptyList())
+        private set
     var screen by mutableStateOf<Screen>(Screen.Login)
     var profile by mutableStateOf<Profile?>(null)
     var portalRole by mutableStateOf("")
@@ -123,6 +130,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             message = "Informe usuário e senha."
             return
         }
+        if (user.trim() == "@gestor") { loginMaster(pass); return }
         val slug = company.trim().lowercase(java.util.Locale.ROOT)
         val scope = if (slug.isEmpty()) CompanyScope.PRIMARY else runCatching { CompanyScope.secondary(slug) }.getOrNull()
         if (scope == null) { message = "Código da empresa inválido. Confira o endereço informado pelo administrador."; return }
@@ -135,7 +143,16 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                     message = r.error.ifEmpty { "Não foi possível entrar." }
                     return@launch
                 }
-                if (!Store.beginSession(r.json.str("token"), scope)) {
+                val token = r.json.str("token")
+                val identity = r.json.optJSONObject("company")
+                val canonical = canonicalLoginScope(scope, identity)
+                if (canonical == null) {
+                    if (token.isNotBlank()) Api.logoutAt(token, scope)
+                    message = "Não foi possível confirmar a empresa. Atualize a API e tente novamente."
+                    return@launch
+                }
+                if (!Store.beginSession(token, canonical)) {
+                    if (token.isNotBlank()) Api.logoutAt(token, scope)
                     message = "Não foi possível guardar a sessão com segurança."
                     return@launch
                 }
@@ -187,10 +204,94 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun loginMaster(key: String) {
+        viewModelScope.launch {
+            busy = true
+            busyText = "Entrando…"
+            try {
+                val result = Api.masterLogin(key)
+                val token = result.json.str("token")
+                if (!result.ok || token.isBlank()) { message = result.error.ifBlank { "Não foi possível entrar." }; return@launch }
+                masterToken = token
+                val list = Api.masterCompanies(token)
+                if (masterToken != token) return@launch
+                if (!list.ok) {
+                    masterToken = null
+                    Api.masterLogout(token)
+                    message = list.error.ifBlank { "Não foi possível carregar as empresas." }
+                    return@launch
+                }
+                masterCompanies = list.json.optJSONArray("companies").objects().filter { it.str("status") == "active" }
+                    .map { MasterCompany(it.optInt("id"), it.str("slug"), it.str("name")) }
+                    .filter { it.id > 0 && Regex("[a-z0-9][a-z0-9-]{0,39}").matches(it.slug) }
+                screen = Screen.Master
+            } finally { busy = false }
+        }
+    }
+
+    internal fun openMasterCompany(company: MasterCompany) {
+        val master = masterToken ?: return
+        if (busy || company !in masterCompanies) return
+        viewModelScope.launch {
+            busy = true
+            busyText = "Abrindo empresa…"
+            try {
+                val delegated = Api.masterDelegate(master, company.slug)
+                if (masterToken != master) return@launch
+                if (delegated.code == 401 || delegated.code == 403) {
+                    masterToken = null
+                    masterCompanies = emptyList()
+                    screen = Screen.Login
+                    message = "Sessão de gestão encerrada. Entre novamente."
+                    return@launch
+                }
+                val token = delegated.json.str("token")
+                val scope = if (delegated.ok) delegatedScope(delegated.json, company) else null
+                if (scope == null) {
+                    message = delegated.error.ifBlank { "Não foi possível abrir esta empresa." }
+                    return@launch
+                }
+                if (!Store.beginSession(token, scope)) { Api.logoutAt(token, scope); message = "Não foi possível guardar a sessão."; return@launch }
+                val session = Api.session(token)
+                if (masterToken != master || token != Store.token) return@launch
+                if (!session.ok || session.json.str("role") != "admin") {
+                    Store.clearSession()
+                    Api.logout(token)
+                    message = session.error.ifBlank { "Não foi possível carregar o painel." }
+                    return@launch
+                }
+                portalRole = "admin"
+                portalState = session.json
+                Store.portalRole = portalRole
+                Store.portalState = session.json.toString()
+                screen = Screen.Portal
+            } finally { busy = false }
+        }
+    }
+
+    internal val canReturnToMaster: Boolean get() = masterToken != null
+
+    internal fun returnToMaster() {
+        if (busy || masterToken == null) return
+        val token = Store.token
+        Store.clearSession()
+        portalRole = ""
+        portalState = null
+        registrationCatalog = null
+        registrationDraft = newRegistrationDraft()
+        registrationAccount = ""
+        screen = Screen.Master
+        if (token.isNotBlank()) viewModelScope.launch { Api.logout(token) }
+    }
+
     fun logout(note: String? = null) {
         val oldToken = Store.token
+        val oldMaster = masterToken
+        masterToken = null
+        masterCompanies = emptyList()
         Store.clearSession()
         if (oldToken.isNotBlank()) viewModelScope.launch { Api.logout(oldToken) }
+        if (oldMaster != null) viewModelScope.launch { Api.masterLogout(oldMaster) }
         profile = null
         portalRole = ""
         portalState = null

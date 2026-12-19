@@ -100,6 +100,7 @@ fun AppRoot(vm: AppVm, onRecord: (String) -> Unit, onPick: (String) -> Unit) {
                 key(base) {
                     when (base) {
                         Screen.Login -> LoginScreen(vm)
+                        Screen.Master -> MasterScreen(vm)
                         Screen.Home -> workspace.SaveableStateProvider("employee:${registrationTokenKey(Store.token)}") { HomeScreen(vm) }
                         Screen.Portal -> workspace.SaveableStateProvider("portal:${registrationTokenKey(Store.token)}") { PortalScreen(vm) }
                         else -> Unit

@@ -25,3 +25,12 @@ internal class CompanyScope private constructor(val slug: String?) {
         "tenant:" + registrationTokenKey(it) + ":" + registrationTokenKey(account)
     } ?: account
 }
+
+/** Do not create a second local queue for an alias of the principal company. */
+internal fun canonicalLoginScope(requested: CompanyScope, company: org.json.JSONObject?): CompanyScope? = when {
+    company == null && requested.slug == null -> CompanyScope.PRIMARY
+    company == null -> null // Old server: no safe way to identify a company alias.
+    company.optInt("id") == 1 && (requested.slug == null || company.optString("slug") == requested.slug) -> CompanyScope.PRIMARY
+    company.optInt("id") > 1 && company.optString("slug") == requested.slug -> requested
+    else -> null
+}

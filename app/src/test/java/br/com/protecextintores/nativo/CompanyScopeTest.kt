@@ -2,6 +2,7 @@ package br.com.protecextintores.nativo
 
 import org.junit.Assert.*
 import org.junit.Test
+import org.json.JSONObject
 
 class CompanyScopeTest {
     @Test fun primaryKeysRemainCompatible() {
@@ -28,5 +29,23 @@ class CompanyScopeTest {
         listOf("", "a", "../empresa", "Empresa", "a/b", "-abc", "abc-", "abc?x=1").forEach { slug ->
             assertThrows(IllegalArgumentException::class.java) { CompanyScope.secondary(slug) }
         }
+    }
+
+    @Test fun aliasesOfThePrimaryCompanyUseTheOriginalKeys() {
+        val alias = CompanyScope.secondary("protec")
+        val identity = JSONObject().put("id", 1).put("slug", "protec")
+        val scope = canonicalLoginScope(alias, identity)!!
+        assertNull(scope.slug)
+        assertEquals(CompanyScope.PRIMARY.draftKey("admin"), scope.draftKey("admin"))
+        assertEquals(CompanyScope.PRIMARY.queueAccountKey("https://api.example", "admin"), scope.queueAccountKey("https://api.example", "admin"))
+    }
+
+    @Test fun unknownOrMismatchedCompaniesFailClosed() {
+        val requested = CompanyScope.secondary("empresa-a")
+        assertNull(canonicalLoginScope(requested, null))
+        assertNull(canonicalLoginScope(requested, JSONObject().put("id", 2).put("slug", "empresa-b")))
+        assertNull(canonicalLoginScope(CompanyScope.PRIMARY, JSONObject().put("id", 2).put("slug", "empresa-a")))
+        assertNotNull(canonicalLoginScope(requested, JSONObject().put("id", 2).put("slug", "empresa-a")))
+        assertNotNull(canonicalLoginScope(CompanyScope.PRIMARY, null))
     }
 }

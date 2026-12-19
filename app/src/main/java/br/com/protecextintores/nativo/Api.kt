@@ -53,6 +53,43 @@ object Api {
     private val jsonType = "application/json; charset=utf-8".toMediaType()
     private val mediaClient by lazy { client.newBuilder().followRedirects(false).followSslRedirects(false).build() }
 
+    // Master credentials and session tokens are sent only to fixed HTTPS endpoints.
+    // Redirects are disabled so a response cannot move either secret to another host.
+    private suspend fun masterExec(request: Request): ApiResult = withContext(Dispatchers.IO) {
+        try {
+            mediaClient.newCall(request).execute().use { response ->
+                parseResponse(response.code, response.body?.string().orEmpty())
+            }
+        } catch (_: IOException) {
+            ApiResult(0, JSONObject().put("error", "Sem conexão com o servidor. Tente novamente."))
+        }
+    }
+
+    internal suspend fun masterLogin(key: String): ApiResult = masterExec(
+        Request.Builder().url("$BASE/api/master/login")
+            .post(JSONObject().put("key", key).toString().toRequestBody(jsonType)).build()
+    )
+
+    internal suspend fun masterCompanies(token: String): ApiResult = masterExec(
+        Request.Builder().url("$BASE/api/master/companies").header("Authorization", "Bearer $token").get().build()
+    )
+
+    internal suspend fun masterDelegate(token: String, slug: String): ApiResult {
+        require(Regex("[a-z0-9][a-z0-9-]{0,39}").matches(slug))
+        return masterExec(Request.Builder().url("$BASE/api/master/companies/$slug/delegate")
+            .header("Authorization", "Bearer $token").post("{}".toRequestBody(jsonType)).build())
+    }
+
+    internal suspend fun masterLogout(token: String): ApiResult = masterExec(
+        Request.Builder().url("$BASE/api/master/logout").header("Authorization", "Bearer $token")
+            .post("{}".toRequestBody(jsonType)).build()
+    )
+
+    internal suspend fun logoutAt(token: String, scope: CompanyScope): ApiResult = masterExec(
+        Request.Builder().url("$BASE${scope.apiPrefix}/api/logout").header("Authorization", "Bearer $token")
+            .post("{}".toRequestBody(jsonType)).build()
+    )
+
     private suspend fun exec(request: Request): ApiResult = withContext(Dispatchers.IO) {
         try {
             val authorization = request.header("Authorization")
