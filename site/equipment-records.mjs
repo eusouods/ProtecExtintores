@@ -1,5 +1,5 @@
-import { equipmentCode, equipmentRegistry } from './equipment-registry.mjs?v=protec-interface-82';
-import { registrationCatalog } from './service-rules.mjs?v=protec-interface-82';
+import { equipmentCode, equipmentRegistry } from './equipment-registry.mjs?v=protec-interface-83';
+import { registrationCatalog } from './service-rules.mjs?v=protec-interface-83';
 
 const esc = value => window.protecRecords.escape(value ?? '');
 const button = (label, action, id = '') =>
@@ -19,7 +19,7 @@ function render(client) {
   const assets = registry.equipment.filter(asset => asset.clientId === client.clientId);
   const record = asset => {
     const history = client.services.filter(order => order.items?.some(item => item.equipmentId === asset.id));
-    return `<details class="record-series"><summary><span>${esc(equipmentName(asset))} · ${esc(asset.area)}</span>
+    return `<details class="record-series" data-equipment-id="${esc(asset.id)}"><summary><span>${esc(equipmentName(asset))} · ${esc(asset.area)}</span>
       <small>${asset.archivedAt ? 'Arquivado' : esc(month(asset.nextMonth))}</small></summary>
       <p class="record-note">${esc(equipmentCode(asset.id))}${asset.serial ? ' · Série ' + esc(asset.serial) : ''}</p>
       ${asset.notes ? `<p class="record-note">${esc(asset.notes)}</p>` : ''}
@@ -128,3 +128,4 @@ function matches(client, query) {
 }
 
 window.protecEquipmentRecords = Object.freeze({ render, bind, matches, code: equipmentCode });
+document.dispatchEvent(new Event('protec:equipment-ready'));

@@ -2,26 +2,18 @@
 // Exemplo: https://nome-do-worker.sua-conta.workers.dev
 window.PROTEC_API_BASE_URL = 'https://protecextintores-api.eusouods.workers.dev';
 
-// Multiempresa: a empresa vem do endereço do site (?empresa=nome-da-empresa) e fica guardada neste
-// navegador. Sem isso, o site abre a empresa principal, exatamente como sempre foi.
+// A empresa pertence ao endereço desta aba, nunca à última empresa aberta no navegador.
 (() => {
   const PRINCIPAL = 'protec';
   const valid = value => /^[a-z0-9][a-z0-9-]{0,40}$/.test(value);
-  let slug = PRINCIPAL;
-  try {
-    const asked = String(new URLSearchParams(location.search).get('empresa') || '').trim().toLowerCase();
-    const saved = String(localStorage.getItem('protecextintores_company') || PRINCIPAL);
-    slug = valid(asked) ? asked : (valid(saved) ? saved : PRINCIPAL);
-    if (slug !== (valid(saved) ? saved : PRINCIPAL)) {
-      // Trocou de empresa neste navegador: apaga o acesso anterior para não levar login de uma empresa para outra.
-      for (const key of ['protecextintores_session', 'protecextintores_role', 'protecextintores_username', 'protecextintores_customer_session']) {
-        localStorage.removeItem(key); sessionStorage.removeItem(key);
-      }
-    }
-    if (slug === PRINCIPAL) localStorage.removeItem('protecextintores_company'); else localStorage.setItem('protecextintores_company', slug);
-  } catch { /* navegação privada: usa a empresa principal */ }
+  const params = new URLSearchParams(location.search);
+  const requested = params.getAll('empresa');
+  const asked = (requested[0] || '').trim().toLowerCase();
+  const slug = requested.length === 0 ? PRINCIPAL : requested.length === 1 && valid(asked) ? asked : '__invalid__';
   window.PROTEC_COMPANY = slug;
-  if (slug !== PRINCIPAL) window.PROTEC_API_BASE_URL = window.PROTEC_API_BASE_URL.replace(/\/$/, '') + '/t/' + slug;
+  window.protecStorageKey = key => 'protec-company:' + slug + ':' + key;
+  if (slug === '__invalid__') window.PROTEC_API_BASE_URL = '';
+  else if (slug !== PRINCIPAL) window.PROTEC_API_BASE_URL = window.PROTEC_API_BASE_URL.replace(/\/$/, '') + '/t/' + slug;
 })();
 // Client ID OAuth público do Google. Preencha após criar o cliente OAuth Web.
 window.PROTEC_GOOGLE_CLIENT_ID = '';

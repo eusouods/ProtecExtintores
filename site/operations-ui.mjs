@@ -1,9 +1,9 @@
-import {mountDataTools} from './data-tools.mjs?v=protec-interface-82';
+import {mountDataTools} from './data-tools.mjs?v=protec-interface-83';
 import './team-mobile.mjs';
-import {mountWorkshop,bindWorkshopOrder} from './workshop-ui.mjs?v=protec-interface-82';
-import {equipmentGroups,powderCapacity} from './workshop-rules.mjs?v=protec-interface-82';
-import {cancelled,completed,estimateFinance,localDay,missingVideos,billingOwner,teamDiscount,servicePolicy,employeeCreatedService} from './service-rules.mjs?v=protec-interface-82';
-import {isPaused} from './offline-rules.mjs?v=protec-interface-82';
+import {mountWorkshop,bindWorkshopOrder} from './workshop-ui.mjs?v=protec-interface-83';
+import {equipmentGroups,powderCapacity} from './workshop-rules.mjs?v=protec-interface-83';
+import {cancelled,completed,estimateFinance,localDay,missingVideos,billingOwner,teamDiscount,servicePolicy,employeeCreatedService} from './service-rules.mjs?v=protec-interface-83';
+import {isPaused} from './offline-rules.mjs?v=protec-interface-83';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function groupedOrderItems(service) {
@@ -12,7 +12,7 @@ function groupedOrderItems(service) {
 const money=value=>(Number(value||0)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const day=value=>value?new Date(String(value).length===10?value+'T12:00:00':value).toLocaleDateString('pt-BR'):'Não informado';
 const instant=value=>value?new Date(value).toLocaleString('pt-BR'):'Não informado';
-const role=()=>localStorage.getItem('protecextintores_role');
+const role=()=>localStorage.getItem(window.protecStorageKey('protecextintores_role'));
 const eyeSvg='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
 const passwordButtons=new WeakMap();let passwordResize;
 function positionPasswordEye(input){const button=passwordButtons.get(input);if(!button)return;button.style.left=Math.max(0,input.offsetLeft+input.offsetWidth-48)+'px';button.style.top=input.offsetTop+Math.max(0,(input.offsetHeight-44)/2)+'px';}
@@ -346,7 +346,7 @@ function enhanceTeam(){
   summary.querySelector('[data-ops-assigned]')?.addEventListener('click',()=>host.querySelector('[data-employee-scope="assigned"]')?.click());
 }
 function install(){
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./operations-ui.css?v=protec-interface-82',import.meta.url);document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./operations-ui.css?v=protec-interface-83',import.meta.url);document.head.append(css);
  window.overview=adminHome;
  window.openServiceDetails=id=>{const list=role()==='admin'?db.services:role()==='employee'?window.employeePortalState?.services:window.sellerPortalState?.services;const s=(list||[]).find(s=>s.id===id);if(!s)return window.toast('Ordem não encontrada. Atualize os dados.');if(['employee','seller'].includes(role())&&window.offlineServices?.ready)return window.offlineServices.openDetails(id);openOrderDetail(s);};
  window.recordOrderReceipt=id=>{
@@ -375,8 +375,8 @@ const roleLabel=value=>value==='employee'?'Funcionário':'Vendedor';
 const policyText=p=>p?.mode==='weekly'?'Semanal · '+billingDays[p.weekday]:'Após finalização administrativa';
 let walletState=null,walletToken='',walletLoading=false,walletChecked=0;
 async function billingRequest(path,method='GET',data=null){
- const token=localStorage.getItem('protecextintores_session'),r=await window.apiCall(path,method,data),value=await window.apiJson(r);
- if(token!==localStorage.getItem('protecextintores_session'))throw Error('A conta mudou. Reabra seus pagamentos.');
+ const token=localStorage.getItem(window.protecStorageKey('protecextintores_session')),r=await window.apiCall(path,method,data),value=await window.apiJson(r);
+ if(token!==localStorage.getItem(window.protecStorageKey('protecextintores_session')))throw Error('A conta mudou. Reabra seus pagamentos.');
  if(!r.ok)throw Error(value.error||'Não foi possível consultar os pagamentos.');return value;
 }
 const walletPath=(owner,admin)=>admin?'/api/admin/team-billing?role='+encodeURIComponent(owner.role)+'&id='+encodeURIComponent(owner.id):'/api/team/billing';
@@ -405,7 +405,7 @@ async function openTeamPayments(owner=null){
  if(!owner?.id)return window.toast('Conecte-se e confirme o acesso à sua conta.');
  const data=await billingRequest(walletPath(owner,admin));
  if(data.offlineSnapshot)window.toast('Consulta salva em '+new Date(data.checkedAt).toLocaleString('pt-BR')+'. Conecte-se para atualizar o saldo ou pagar.');
- if(!admin){walletState=data;walletToken=localStorage.getItem('protecextintores_session');walletChecked=Date.now();}
+ if(!admin){walletState=data;walletToken=localStorage.getItem(window.protecStorageKey('protecextintores_session'));walletChecked=Date.now();}
  const pending=data.bills.filter(b=>b.status!=='paid'),paid=data.bills.filter(b=>b.status==='paid');
  const groupMarkup=data.groups.map((g,index)=>`<article class="ops-bill"><header><div><h3>${g.policy.mode==='weekly'?'Acerto semanal':'Ordem '+esc(g.orders[0]?.code)}</h3><p>Pagamento: ${day(g.dueDate)} · ${g.orders.length} ordem(ns)</p></div><b>${money(g.amountCents)}</b></header>${g.policy.mode==='weekly'?'<p class="ops-note">Ao abrir o Pix, este acerto será fechado. Novas ordens finalizadas depois entram no próximo período.</p>':''}<button type="button" class="btn btn-small" data-new-team-bill="${index}" ${g.eligible?'':'disabled'}>${g.eligible?'Pagar com Pix':'Pix disponível em '+day(g.dueDate)}</button><details><summary>Ordens incluídas</summary>${g.orders.map(s=>`<p>${esc(s.code)} · ${esc(s.clientName)} · ${money(s.amountCents)}</p>`).join('')}</details></article>`).join('');
  const billsMarkup=pending.map(b=>`<article class="ops-bill"><header><div><h3>${b.policy.mode==='weekly'?'Acerto semanal fechado':'Cobrança da ordem'}</h3><p>${day(b.dueDate)} · ${b.orders.length} ordem(ns)</p></div><b>${money(b.amountCents)}</b></header>${b.reportedAt?`<p class="ops-alert">Pagamento informado em ${instant(b.reportedAt)}. Aguardando conferência.${b.reportedReference?' '+esc(b.reportedReference):''}</p>`:''}${b.status==='pending'?`<div class="ops-detail-actions"><button class="btn btn-small" type="button" data-issued-team-bill="${esc(b.id)}">Ver Pix</button>${admin?`<button class="btn btn-soft btn-small" type="button" data-settle-team-bill="${esc(b.id)}">Conferir recebimento</button>`:''}</div>`:'<p class="ops-alert">Este acerto precisa de revisão pelo administrador. Não reutilize o QR anterior.</p>'}</article>`).join('');
@@ -433,10 +433,10 @@ function mountTeamBilling(){
  if(!['employee','seller'].includes(role()))return;
  const main=document.querySelector('#employeePortal:not(.hidden) .employee-main');if(!main)return;
  let panel=main.querySelector('#opsBillingWallet');if(!panel){panel=document.createElement('section');panel.id='opsBillingWallet';panel.className='ops-panel ops-wallet-summary';panel.innerHTML='<div><h2>Meus pagamentos </h2><p data-wallet-balance>Conecte-se para conferir o saldo.</p></div><button type="button" class="btn btn-soft btn-small">Ver pagamentos e Pix</button>';main.append(panel);panel.querySelector('button').onclick=()=>openTeamPayments().catch(e=>window.toast(e.message));}
- const token=localStorage.getItem('protecextintores_session');
+ const token=localStorage.getItem(window.protecStorageKey('protecextintores_session'));
  if(walletState&&walletToken===token){const text=money(walletState.balanceCents)+' a pagar · o valor cobrado ao cliente é livre.';const label=panel.querySelector('[data-wallet-balance]');if(label.textContent!==text)label.textContent=text;}
  if(!walletLoading&&token&&navigator.onLine&&(walletToken!==token||Date.now()-walletChecked>40000)){
-  walletLoading=true;walletChecked=Date.now();billingRequest('/api/team/billing').then(data=>{walletState=data;walletToken=token;const label=main.querySelector('[data-wallet-balance]');if(label&&localStorage.getItem('protecextintores_session')===token)label.textContent=money(data.balanceCents)+' a pagar · o valor cobrado ao cliente é livre.';}).catch(()=>{}).finally(()=>{walletLoading=false;if(token!==localStorage.getItem('protecextintores_session'))queueMicrotask(mountTeamBilling)});
+  walletLoading=true;walletChecked=Date.now();billingRequest('/api/team/billing').then(data=>{walletState=data;walletToken=token;const label=main.querySelector('[data-wallet-balance]');if(label&&localStorage.getItem(window.protecStorageKey('protecextintores_session'))===token)label.textContent=money(data.balanceCents)+' a pagar · o valor cobrado ao cliente é livre.';}).catch(()=>{}).finally(()=>{walletLoading=false;if(token!==localStorage.getItem(window.protecStorageKey('protecextintores_session')))queueMicrotask(mountTeamBilling)});
  }
 }
 function installBillingControls(){
@@ -451,7 +451,7 @@ function sellerBoard(){
  const host=document.getElementById('sellerServices');if(!host||role()!=='seller')return;
  document.querySelectorAll('[data-seller-tab]').forEach(button=>{const nav=button.closest('nav');if(nav&&!nav.hidden)nav.hidden=true;});
  const heading=document.getElementById('sellerServiceHeading');if(heading&&heading.textContent!=='Minhas ordens de serviço')heading.textContent='Minhas ordens de serviço';
- const account=localStorage.getItem('protecextintores_username')||'';if(sellerAccount!==account){sellerAccount=account;sellerQuery='';sellerFilter='all';sellerLimit=40;}
+ const account=localStorage.getItem(window.protecStorageKey('protecextintores_username'))||'';if(sellerAccount!==account){sellerAccount=account;sellerQuery='';sellerFilter='all';sellerLimit=40;}
  const list=(window.sellerPortalState?.services||[]).slice().sort((a,b)=>String(b.createdAt||b.date||'').localeCompare(String(a.createdAt||a.date||'')));
  const signature=JSON.stringify([list,sellerQuery,sellerFilter,sellerLimit]);if(host.dataset.selectionState===signature&&host.querySelector('[data-seller-controls]'))return;host.dataset.selectionState=signature;
  const focused=document.activeElement?.hasAttribute('data-seller-search'),cursor=focused?document.activeElement.selectionStart:0;
@@ -502,7 +502,7 @@ if(typeof window!=='undefined')window.editOrderContacts=function(id){
   if(clientId&&!client||sellerId&&!seller)throw Error('Selecione contatos ativos do cadastro.');
   const previous=structuredClone(current);current.clientId=clientId;current.sellerId=sellerId;current.sellerName=seller?.name||'';
   if(client)Object.assign(current,{clientName:client.name,clientPhone:client.phone||'',clientEmail:client.email||'',clientSource:'customer'});
-  current.history||=[];current.history.push({at:new Date().toISOString(),action:'Vínculos administrativos atualizados',description:'Cliente: '+(client?.name||'Contato informado')+'; vendedor: '+(seller?.name||'Sem atribuição'),by:localStorage.getItem('protecextintores_username')||'admin'});
+  current.history||=[];current.history.push({at:new Date().toISOString(),action:'Vínculos administrativos atualizados',description:'Cliente: '+(client?.name||'Contato informado')+'; vendedor: '+(seller?.name||'Sem atribuição'),by:localStorage.getItem(window.protecStorageKey('protecextintores_username'))||'admin'});
   if(!await window.save()){const index=db.services.findIndex(s=>s.id===id);if(index>=0)db.services[index]=previous;throw Error('Os vínculos ainda não foram confirmados. Tente novamente.');}
   window.renderPage?.();return {afterClose:()=>window.openServiceDetails(id)};
  },'Salvar vínculos');

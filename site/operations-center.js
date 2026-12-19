@@ -50,7 +50,7 @@
 
   function renderSpecial(target) {
     const host = document.getElementById('content');
-    if (!host || localStorage.getItem('protecextintores_role') !== 'admin' || document.getElementById('dashboard').classList.contains('hidden')) return;
+    if (!host || localStorage.getItem(window.protecStorageKey('protecextintores_role')) !== 'admin' || document.getElementById('dashboard').classList.contains('hidden')) return;
     addOperationsNavigation();
     if (target === 'alerts') { setCurrentPage(target, 'Alertas'); window.protecOperationalViews.alerts(host); }
     if (target === 'reports') { setCurrentPage(target, 'Relatórios'); window.protecOperationalViews.reports(host); }
@@ -86,7 +86,7 @@
   function mountTeamSummary() {
     const root = document.getElementById('employeePortal');
     if (!root || root.classList.contains('hidden')) return;
-    const role = sessionStorage.getItem('protecextintores_role');
+    const role = sessionStorage.getItem(window.protecStorageKey('protecextintores_role'));
     const main = root.querySelector('.employee-main');
     if (!main || main.querySelector('.team-operations-summary')) return;
     let stats;

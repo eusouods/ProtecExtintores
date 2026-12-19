@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { adminChanges, applyAdminChanges, applyOperation } from '../site/offline-rules.mjs';
 import { applyAdminOperation, registrationContacts } from '../site/service-rules.mjs';
-import { equipmentCode, protectEquipmentOrderLinks } from '../site/equipment-registry.mjs';
+import { equipmentCode, equipmentLink, parseEquipmentLabel, protectEquipmentOrderLinks } from '../site/equipment-registry.mjs';
 import { resetClientsAndServices } from '../api-cloudflare/src/data-tools.mjs';
 
 const at = '2026-11-25T15:00:00Z', later = '2026-11-25T15:10:00Z';
@@ -25,6 +25,16 @@ assert.throws(() => applyAdminOperation(state, {...asset, id:'asset-another-002'
 assert.throws(() => applyAdminOperation(state, {...asset, id:'asset-fixture-002', serial:'DIF-123'}, admin.username, at), /código de etiqueta/);
 assert.throws(() => applyAdminOperation(state, {...asset, area:'Cobertura'}, admin.username, later), /mudou em outro aparelho/);
 assert.match(equipmentCode(asset.id), /^PX-[A-Z0-9_]{8,12}$/);
+const labelLink=equipmentLink(asset.id,'empresa-b'), labelUrl=new URL(labelLink);
+assert.equal(labelUrl.origin,'https://eusouods.github.io');
+assert.equal(labelUrl.searchParams.get('empresa'),'empresa-b');
+assert.equal(labelUrl.searchParams.get('equipamento'),equipmentCode(asset.id));
+assert.ok(!labelLink.includes('ABC-123'));
+assert.equal(parseEquipmentLabel(labelLink,'empresa-b'),equipmentCode(asset.id));
+assert.equal(parseEquipmentLabel(equipmentCode(asset.id).toLowerCase(),'empresa-b'),equipmentCode(asset.id));
+assert.equal(parseEquipmentLabel(labelLink,'empresa-c'),'');
+assert.equal(parseEquipmentLabel(labelLink.replace('eusouods.github.io','fraude.example'),'empresa-b'),'');
+assert.throws(()=>equipmentLink(asset.id,'../outra-empresa'));
 assert.equal(adminChanges(before,state).length, 0);
 assert.deepEqual(applyAdminChanges(before,adminChanges(before,state,true),{canonical:true}).equipmentRegistry,state.equipmentRegistry);
 

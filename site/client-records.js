@@ -1,7 +1,7 @@
 (() => {
   const { clientDirectory, equipmentHistory, normalize, escape: esc } = window.protecRecords;
   const number = new Intl.NumberFormat('pt-BR');
-  const isAdmin = () => localStorage.getItem('protecextintores_role') === 'admin'
+  const isAdmin = () => localStorage.getItem(window.protecStorageKey('protecextintores_role')) === 'admin'
     && !document.getElementById('dashboard').classList.contains('hidden');
   const directory = () => clientDirectory(db);
   const label = (count, singular, plural) => `${number.format(count)} ${count === 1 ? singular : plural}`;
@@ -77,6 +77,30 @@
       if (tag) printLabel(client, {name: tag.dataset.labelGroup}, tag.dataset.labelSerial);
     });
   }
+
+  // The QR contains only an equipment code and company slug. Look up the
+  // record in the authenticated admin state, never in a public endpoint.
+  let pendingEquipment = new URL(location.href).searchParams.get('equipamento');
+  if (!/^PX-[A-Z0-9_]{8,12}$/.test(pendingEquipment || '')) pendingEquipment = null;
+  let openingEquipment = false;
+  function openPendingEquipment() {
+    if (!pendingEquipment || openingEquipment || !isAdmin() || !window.protecEquipmentRecords || !db?.equipmentRegistry) return;
+    openingEquipment = true;
+    const code = pendingEquipment;
+    const asset = (db.equipmentRegistry.equipment || []).find(item => !item.archivedAt && window.protecEquipmentRecords.code(item.id) === code);
+    const client = asset && directory().find(entry => entry.clientId === asset.clientId);
+    pendingEquipment = null;
+    const url = new URL(location.href); url.searchParams.delete('equipamento');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    if (!client) { window.toast('Equipamento não encontrado nesta empresa.'); return; }
+    openClient(client.key);
+    const item = [...document.querySelectorAll('#editForm [data-equipment-id]')].find(node => node.dataset.equipmentId === asset.id);
+    if (item) { const site = item.closest('details.record-equipment'); if (site) site.open = true; item.open = true; item.scrollIntoView({block:'nearest'}); }
+  }
+  document.addEventListener('protec:equipment-ready', () => setTimeout(openPendingEquipment, 0));
+  const dashboard = document.getElementById('dashboard');
+  if (dashboard) new MutationObserver(() => { if (pendingEquipment) setTimeout(openPendingEquipment, 0); }).observe(dashboard,{attributes:true,attributeFilter:['class']});
+  setTimeout(openPendingEquipment, 0);
 
   function bindSearch(input, results) {
     results.setAttribute('role', 'region');

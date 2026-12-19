@@ -3,9 +3,9 @@
 ;/* SOURCE: enhancements.js */
 /* Extensões do painel: sessão persistente, estoque e perfis. */
 (() => {
-  const tokenKey = window.API_TOKEN_KEY || 'protecextintores_session';
-  const roleKey = 'protecextintores_role';
-  const nameKey = 'protecextintores_username';
+  const tokenKey = window.API_TOKEN_KEY || window.protecStorageKey('protecextintores_session');
+  const roleKey = window.protecStorageKey('protecextintores_role');
+  const nameKey = window.protecStorageKey('protecextintores_username');
   if (!localStorage.getItem(tokenKey) && sessionStorage.getItem(tokenKey)) {
     localStorage.setItem(tokenKey,sessionStorage.getItem(tokenKey));
     if(sessionStorage.getItem(roleKey))localStorage.setItem(roleKey,sessionStorage.getItem(roleKey));
@@ -152,7 +152,7 @@
   function renderSeller(data) {
     document.getElementById('store').classList.add('hidden'); document.getElementById('login').classList.add('hidden'); document.getElementById('dashboard').classList.add('hidden');
     const root=document.getElementById('employeePortal');root.className='employee-portal';root.classList.remove('hidden');
-    root.innerHTML=`<header class="employee-top seller-top"><div><b>${esc(data.settings?.company||'Painel')} · Painel do vendedor</b><small>${esc(data.username)}</small></div><button class="btn btn-small" onclick="logout()">Sair da conta</button></header><main class="employee-main seller-dashboard"><h1>Serviços</h1><p>Acompanhe solicitações feitas pela sua conta, incluindo serviços já finalizados.</p><nav class="seller-service-tabs" aria-label="Serviços do vendedor"><button type="button" data-seller-tab="ordered" onclick="setSellerServicesTab('ordered')">Serviços encomendados</button><button type="button" data-seller-tab="finished" onclick="setSellerServicesTab('finished')">Finalizados</button></nav><section class="panel config-card"><div class="seller-status-head"><div><h2 id="sellerServiceHeading">Serviços encomendados</h2><p>O andamento é atualizado automaticamente.</p></div></div><div id="sellerServices" class="seller-services" aria-live="polite">Carregando serviços…</div></section></main>`;window.sellerPortalState={tab:'ordered',services:[]};window.loadSellerServices();if(window.sellerServicesRefreshTimer)clearInterval(window.sellerServicesRefreshTimer);window.sellerServicesRefreshTimer=setInterval(()=>{if(localStorage.getItem('protecextintores_role')==='seller')window.loadSellerServices?.();},45000);
+    root.innerHTML=`<header class="employee-top seller-top"><div><b>${esc(data.settings?.company||'Painel')} · Painel do vendedor</b><small>${esc(data.username)}</small></div><button class="btn btn-small" onclick="logout()">Sair da conta</button></header><main class="employee-main seller-dashboard"><h1>Serviços</h1><p>Acompanhe solicitações feitas pela sua conta, incluindo serviços já finalizados.</p><nav class="seller-service-tabs" aria-label="Serviços do vendedor"><button type="button" data-seller-tab="ordered" onclick="setSellerServicesTab('ordered')">Serviços encomendados</button><button type="button" data-seller-tab="finished" onclick="setSellerServicesTab('finished')">Finalizados</button></nav><section class="panel config-card"><div class="seller-status-head"><div><h2 id="sellerServiceHeading">Serviços encomendados</h2><p>O andamento é atualizado automaticamente.</p></div></div><div id="sellerServices" class="seller-services" aria-live="polite">Carregando serviços…</div></section></main>`;window.sellerPortalState={tab:'ordered',services:[]};window.loadSellerServices();if(window.sellerServicesRefreshTimer)clearInterval(window.sellerServicesRefreshTimer);window.sellerServicesRefreshTimer=setInterval(()=>{if(localStorage.getItem(window.protecStorageKey('protecextintores_role'))==='seller')window.loadSellerServices?.();},45000);
   }
   window.openSellerStore=function(tab){document.getElementById('employeePortal').classList.add('hidden');document.getElementById('store').classList.remove('hidden');showPublicPage(tab);};
 
@@ -206,7 +206,7 @@
     const host=document.getElementById('content');
     if(window.inventoryPage)return window.inventoryPage(host);
     host.textContent='Carregando estoque…';
-    import('./inventory-ui.mjs?v=protec-interface-82').then(()=>{if(page==='inventory')window.inventoryPage(host);}).catch(()=>{
+    import('./inventory-ui.mjs?v=protec-interface-83').then(()=>{if(page==='inventory')window.inventoryPage(host);}).catch(()=>{
       if(page==='inventory')host.textContent='O estoque não pôde ser carregado. Abra a seção novamente.';
     });
   };
@@ -367,13 +367,13 @@ const baseServiceList=window.renderServicesPage;window.renderServicesPage=functi
 const completedAlerts=new Set();
 let availableServices=new Set(),alertsAccount='',notificationsReady=false;
 async function pollAdminAlerts(){
-  const token=localStorage.getItem('protecextintores_session');
-  if(localStorage.getItem('protecextintores_role')!=='admin'||!token||document.hidden)return;
+  const token=localStorage.getItem(window.protecStorageKey('protecextintores_session'));
+  if(localStorage.getItem(window.protecStorageKey('protecextintores_role'))!=='admin'||!token||document.hidden)return;
   if(alertsAccount!==token){alertsAccount=token;availableServices.clear();completedAlerts.clear();notificationsReady=false;}
   try{
     const response=await apiCall('/api/admin/state');if(!response.ok)return;
     const state=await apiJson(response);
-    if(token!==localStorage.getItem('protecextintores_session')||localStorage.getItem('protecextintores_role')!=='admin')return;
+    if(token!==localStorage.getItem(window.protecStorageKey('protecextintores_session'))||localStorage.getItem(window.protecStorageKey('protecextintores_role'))!=='admin')return;
     const available=new Set();
     for(const service of state.services||[]){
       if(service.closed||service.cancelledAt)continue;
@@ -395,7 +395,7 @@ async function pollAdminAlerts(){
   }catch{/* The alerts page remains available with local records. */}
 }
 setInterval(pollAdminAlerts,45000);
-window.openPersonalSettings=async function(){try{const response=await apiCall('/api/profile'),profile=await apiJson(response);if(!response.ok)throw Error(profile.error||'Falha ao carregar perfil');const body=`<p class="helper">Atualize seu nome de usuário ou senha.</p><div class="form-field"><label>Nome de usuário</label><input name="username" value="${esc(profile.username)}" required minlength="3" maxlength="30"></div><div class="form-field"><label>Senha atual para confirmar alterações</label><input name="currentPassword" type="password" autocomplete="current-password"></div><div class="form-field"><label>Nova senha (opcional)</label><input name="newPassword" type="password" minlength="5" autocomplete="new-password"></div>`;openModal('Meu painel e acesso',body,async form=>{const payload=Object.fromEntries(new FormData(form));const r=await apiCall('/api/profile','PUT',payload),data=await apiJson(r);if(!r.ok)throw Error(data.error||'Não foi possível salvar perfil.');toast('Dados de acesso salvos');if(data.username!==profile.username){localStorage.setItem('protecextintores_username',data.username);toast('Usuário alterado; entre novamente com o novo nome.');}return true;},'Salvar alterações');}catch(error){toast(error.message);}};
+window.openPersonalSettings=async function(){try{const response=await apiCall('/api/profile'),profile=await apiJson(response);if(!response.ok)throw Error(profile.error||'Falha ao carregar perfil');const body=`<p class="helper">Atualize seu nome de usuário ou senha.</p><div class="form-field"><label>Nome de usuário</label><input name="username" value="${esc(profile.username)}" required minlength="3" maxlength="30"></div><div class="form-field"><label>Senha atual para confirmar alterações</label><input name="currentPassword" type="password" autocomplete="current-password"></div><div class="form-field"><label>Nova senha (opcional)</label><input name="newPassword" type="password" minlength="5" autocomplete="new-password"></div>`;openModal('Meu painel e acesso',body,async form=>{const payload=Object.fromEntries(new FormData(form));const r=await apiCall('/api/profile','PUT',payload),data=await apiJson(r);if(!r.ok)throw Error(data.error||'Não foi possível salvar perfil.');toast('Dados de acesso salvos');if(data.username!==profile.username){localStorage.setItem(window.protecStorageKey('protecextintores_username'),data.username);toast('Usuário alterado; entre novamente com o novo nome.');}return true;},'Salvar alterações');}catch(error){toast(error.message);}};
 const profileStyle=document.createElement('style');profileStyle.textContent='.personal-settings-button{margin-left:10px}';document.head.appendChild(profileStyle);const profileMountTimer=setInterval(()=>{const header=document.querySelector('#employeePortal .employee-top');if(!header)return;let button=header.querySelector('.personal-settings-button');if(!button){button=document.createElement('button');button.className='btn btn-small personal-settings-button';button.textContent='Configurações';button.onclick=openPersonalSettings;header.appendChild(button);}},1000);setTimeout(()=>clearInterval(profileMountTimer),30000);
 window.serviceContactMode=function(kind,select){const panel=document.getElementById(kind+'InlineCreate'),open=select.value==='__new__';panel?.classList.toggle('hidden',!open);panel?.querySelectorAll('[name^="new'+(kind==='client'?'Client':'Seller')+'"]').forEach(input=>input.required=open&&input.name.endsWith('Name'));};
 const openInlineContactService=window.openService;window.openService=function(){const result=openInlineContactService.apply(this,arguments);setTimeout(()=>{const form=document.querySelector('#editForm');for(const kind of ['client','seller']){const select=form?.elements[kind+'Choice'];if(select)window.serviceContactMode(kind,select);}},0);return result;};
@@ -413,11 +413,11 @@ const pagePaths={overview:'/painel',services:'/manutencoes','service-clients':'/
    const result=navigatePanel(target);syncMobileAdminNav(target);return result;
  };
  window.protecPanelHistory=target=>{
-   if(pagePaths[target]&&fromPath(location.pathname)!==target)history.pushState({protecPage:target},'',routeRoot+pagePaths[target]);
+   if(pagePaths[target]&&fromPath(location.pathname)!==target)history.pushState({protecPage:target},'',routeRoot+pagePaths[target]+location.search);
  };
  window.addEventListener('popstate',()=>{
    const route=fromPath(location.pathname);
-   if(route&&localStorage.getItem('protecextintores_role')==='admin'&&!document.getElementById('dashboard').classList.contains('hidden'))window.go(route,true);
+   if(route&&localStorage.getItem(window.protecStorageKey('protecextintores_role'))==='admin'&&!document.getElementById('dashboard').classList.contains('hidden'))window.go(route,true);
  });
 
 window.openService=function(){window.ensureServiceWeightCatalog?.();const body=`<p class="helper"><b>*</b> Campos obrigatórios. Este serviço será registrado pela loja; o funcionário responsável poderá aceitá-lo depois.</p><div class="form-grid">${field('Nome do cliente','clientName',{required:true,placeholder:'Digite o nome do cliente'})}<div class="form-field span2"><label>Extintores do serviço</label><div id="serviceExtRows"></div><button type="button" class="btn btn-soft btn-small" onclick="addServiceExtRow()">＋ Adicionar tipo</button><p class="helper">Pesos disponíveis: ABC/BC — 4, 6, 8 ou 12 kg; CO₂ — 4, 6 ou 8 kg; água pressurizada — 10 L.</p></div><input name="serviceType" type="hidden" value="Manutenção">${field('Data do serviço','date',{type:'date',required:true,value:new Date().toISOString().slice(0,10)})}<div class="form-field"><label>Total da ordem</label><strong id="serviceTotal">R$ 0,00</strong><input name="price" type="hidden" value="0.00"></div>${field('Componentes / peças previstas','parts')}${field('Observações iniciais','notes',{cls:'span2'})}</div>`;openModal('Registrar manutenção / compra',body,async form=>{const clientName=val(form,'clientName').trim(),rows=[...document.querySelectorAll('#serviceExtRows .service-ext-row')].filter(row=>!row.hidden);if(!clientName){toast('Informe o nome do cliente.');return false}if(!rows.length&&!window.adminRegistrationHasSupply?.()){toast('Adicione ao menos um equipamento para manutenção ou venda.');return false}const items=[];let total=0;for(const row of rows){const type=row.querySelector('[name="extType"]')?.value||'',water=isWaterExtinguisher(type),kg=water?'':row.querySelector('[name="extKg"]')?.value||'',qty=Number(row.querySelector('[name="extQty"]')?.value||0),config=typeFor(type,kg);if(!type||(!water&&!kg)||!config||qty<1){toast('Confira tipo, peso e quantidade.');return false}total+=qty*Number(config.price||0);for(let i=0;i<qty;i++)items.push({type,kg,model:config.model||'',unitPrice:Number(config.price||0),status:db.settings.stages?.[0]||'Solicitado',serial:'',seal:'',maintenanceYear:'',hydroYear:'',notes:'',replacedParts:[],extraParts:'',painted:false,history:[{status:db.settings.stages?.[0]||'Solicitado',at:new Date().toISOString()}]});}const createdAt=new Date().toISOString(),service={id:id(),code:'FS-'+Math.random().toString(36).slice(2,8).toUpperCase(),clientId:'',clientName,sellerId:'',sellerName:'Loja',date:val(form,'date'),serviceType:val(form,'serviceType'),employeeId:'',employeeName:'',price:Math.round(total*100)/100,maintenanceValid:'',hydroValid:'',parts:val(form,'parts'),notes:val(form,'notes'),items,serial:'',type:[...new Set(items.map(x=>x.type))].join(', '),history:[{at:createdAt,action:'Serviço registrado pela loja',description:`${items.length} extintor(es) aguardando aceite de um funcionário.`}]};db.services.push(service);if(!await save()){db.services.pop();saveLocal();return false}(window.renderPage||renderPage)();toast('Serviço da loja registrado. Aguardando aceite do funcionário.');return {afterClose:()=>setTimeout(()=>window.serviceOrder(service.id),80)};});addServiceExtRow();};
@@ -531,7 +531,7 @@ document.addEventListener('change',function(event){const typeSelect=event.target
 ;/* SOURCE: service-client-inline.js */
 /* Register a client or seller from a service, then restore the service draft. */
 (() => {
-  const draftKey = 'protecextintores_service_contact_handoff';
+  const draftKey = window.protecStorageKey('protecextintores_service_contact_handoff');
 
   const style = document.createElement('style');
   style.textContent = `
@@ -1332,7 +1332,7 @@ document.addEventListener('change',function(event){const typeSelect=event.target
 /* Require an authenticated customer account for shopping cart actions. */
 (() => {
   const teamRoles = new Set(['admin', 'employee', 'seller']);
-  const isTeamAccount = () => teamRoles.has(localStorage.getItem('protecextintores_role')) || teamRoles.has(sessionStorage.getItem('protecextintores_role'));
+  const isTeamAccount = () => teamRoles.has(localStorage.getItem(window.protecStorageKey('protecextintores_role'))) || teamRoles.has(sessionStorage.getItem(window.protecStorageKey('protecextintores_role')));
   window.customerAccountState = window.customerAccountState || {authenticated:false,customer:null,token:''};
   const isCustomer = () => Boolean(window.customerAccountState.authenticated && window.customerAccountState.token && !isTeamAccount());
 
@@ -1448,14 +1448,14 @@ document.addEventListener('change',function(event){const typeSelect=event.target
 ;/* SOURCE: customer-account.js */
 /* Customer registration, sign-in, Google identity and session restore. */
 (() => {
-  const tokenKey = 'protecextintores_customer_session';
+  const tokenKey = window.protecStorageKey('protecextintores_customer_session');
   const state = window.customerAccountState = window.customerAccountState || {authenticated:false,customer:null,token:''};
   let googleNonce = '';
   let googleScriptPromise = null;
   const originalSendPublicOrder = window.sendPublicOrder;
 
   function isTeamAccount() {
-    return ['admin','employee','seller'].includes(localStorage.getItem('protecextintores_role')) || ['admin','employee','seller'].includes(sessionStorage.getItem('protecextintores_role'));
+    return ['admin','employee','seller'].includes(localStorage.getItem(window.protecStorageKey('protecextintores_role'))) || ['admin','employee','seller'].includes(sessionStorage.getItem(window.protecStorageKey('protecextintores_role')));
   }
 
   function customerRequest(path, method='GET', data=null) {
@@ -1771,7 +1771,7 @@ document.addEventListener('change',function(event){const typeSelect=event.target
 
   window.openCustomerServices=function(){showPublicPage('products');setTimeout(()=>legacySection.scrollIntoView({behavior:'smooth',block:'start'}),80);window.closePublicMenu?.()};
   window.syncCustomerServiceAccess=function(){
-    const account=window.customerAccountState||{},team=Boolean(localStorage.getItem('protecextintores_role')||sessionStorage.getItem('protecextintores_role'));
+    const account=window.customerAccountState||{},team=Boolean(localStorage.getItem(window.protecStorageKey('protecextintores_role'))||sessionStorage.getItem(window.protecStorageKey('protecextintores_role')));
     const authenticated=Boolean(account.authenticated&&account.token&&account.customer&&!team);
     const nameInput=form.querySelector('[data-contact-name]'),emailInput=form.querySelector('[data-contact-email]');
     if(authenticated){if(!nameInput.value)nameInput.value=account.customer.name||'';if(!emailInput.value)emailInput.value=account.customer.email||''}
@@ -2092,7 +2092,7 @@ document.addEventListener('change',function(event){const typeSelect=event.target
 
   async function uploadVideo(serviceId, itemIndex, part, file, duration) {
     const params = new URLSearchParams({serviceId, itemIndex:String(itemIndex), part});
-    const token = localStorage.getItem(window.API_TOKEN_KEY || 'protecextintores_session');
+    const token = localStorage.getItem(window.API_TOKEN_KEY || window.protecStorageKey('protecextintores_session'));
     const base = typeof API_BASE_URL !== 'undefined' ? API_BASE_URL : window.PROTEC_API_BASE_URL;
     const response = await fetch(`${base}/api/employee/media?${params}`, {
       method: 'POST',
@@ -2272,7 +2272,7 @@ document.addEventListener('change',function(event){const typeSelect=event.target
           button.disabled = true;
           button.textContent = 'Carregando vídeo…';
           try {
-            const token = localStorage.getItem(window.API_TOKEN_KEY || 'protecextintores_session');
+            const token = localStorage.getItem(window.API_TOKEN_KEY || window.protecStorageKey('protecextintores_session'));
             const mediaResponse = await fetch(button.dataset.url, {headers:{Authorization:`Bearer ${token || ''}`}});
             if (!mediaResponse.ok) throw new Error(mediaResponse.status === 403 ? 'Sua conta não tem acesso a este vídeo.' : 'Não foi possível carregar o vídeo.');
             const objectUrl = URL.createObjectURL(await mediaResponse.blob());
@@ -2307,7 +2307,7 @@ document.addEventListener('change',function(event){const typeSelect=event.target
 /* Customer order history and administrator payment release. */
 (() => {
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const customerToken = () => window.customerAccountState?.token || localStorage.getItem('protecextintores_customer_session') || '';
+  const customerToken = () => window.customerAccountState?.token || localStorage.getItem(window.protecStorageKey('protecextintores_customer_session')) || '';
   const apiBase = () => (window.PROTEC_API_BASE_URL || '').replace(/\/$/, '');
   const moneyText = value => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(value)||0);
   async function customerOrders(){
@@ -2442,7 +2442,7 @@ document.addEventListener('change',function(event){const typeSelect=event.target
   };
   function addTeamPanelButtons(){
     const root=document.getElementById('employeePortal');if(!root||root.classList.contains('hidden'))return;
-    const role=localStorage.getItem('protecextintores_role');
+    const role=localStorage.getItem(window.protecStorageKey('protecextintores_role'));
     if(role==='employee'&&!root.querySelector('[data-team-register="employee"]')){const heading=root.querySelector('.employee-main h1');if(heading)heading.insertAdjacentHTML('afterend','<button type="button" class="btn team-register-service" data-team-register="employee" onclick="openTeamMaintenanceForm(\'employee\')">＋ Registrar serviço</button>')}
     if(role==='seller'&&!root.querySelector('[data-team-register="seller"]')){const header=root.querySelector('.seller-top');if(header)header.querySelector('button')?.insertAdjacentHTML('beforebegin','<button type="button" class="btn btn-small" data-team-register="seller" onclick="openTeamMaintenanceForm(\'seller\')">＋ Registrar serviço</button>')}
   }
@@ -2474,7 +2474,7 @@ document.addEventListener('change',function(event){const typeSelect=event.target
 (() => {
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const base=()=>(window.PROTEC_API_BASE_URL||'').replace(/\/$/,'');
-  const token=()=>window.customerAccountState?.token||localStorage.getItem('protecextintores_customer_session')||'';
+  const token=()=>window.customerAccountState?.token||localStorage.getItem(window.protecStorageKey('protecextintores_customer_session'))||'';
   async function get(path){const r=await fetch(base()+path,{headers:{Authorization:'Bearer '+token()}}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Não foi possível carregar seus dados.');return d}
   async function post(path,payload){const r=await fetch(base()+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token()},body:JSON.stringify(payload)}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Não foi possível salvar.');return d}
   const priorOpen=window.openCustomerAccount;
@@ -2688,7 +2688,7 @@ document.addEventListener('change',function(event){const typeSelect=event.target
 
   function staffPanel(){
     const root=document.getElementById('employeePortal');if(!root||root.classList.contains('hidden'))return;
-    const role=localStorage.getItem('protecextintores_role');if(!['employee','seller'].includes(role))return;
+    const role=localStorage.getItem(window.protecStorageKey('protecextintores_role'));if(!['employee','seller'].includes(role))return;
     const header=root.querySelector('.employee-header-actions,.seller-top');if(!header)return;
     const existing=root.querySelector('#teamNextMaintenancePage');
     if(!existing){const page=document.createElement('section');page.id='teamNextMaintenancePage';page.className='next-maintenance-page hidden';page.innerHTML='<button type="button" class="btn btn-soft next-maintenance-back" onclick="closeNextMaintenancePage()">← Voltar ao painel</button><header class="next-maintenance-page-head"><span class="dashboard-eyebrow">Agenda de serviços</span><h1>Próximas manutenções</h1><p>Consulte as previsões registradas, somente com mês e ano.</p></header><div class="next-maintenance-loading" role="status">Carregando agenda…</div><div class="next-maintenance-list" id="teamNextMaintenanceList"></div>';root.append(page)}

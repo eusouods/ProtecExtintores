@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import worker from '../api-cloudflare/src/index.js';
 import { makeD1, makeR2 } from './lib/fake-cloudflare.mjs';
 import { transformSql, buildTenantEnv, baseCompany } from '../api-cloudflare/src/tenancy.mjs';
+import { registrationCatalog } from '../site/service-rules.mjs';
 
 const MASTER = 'chave-de-gestao-de-teste-123456';
 const env = { DB: makeD1(), MEDIA: makeR2(), ADMIN_USER: 'admin', ADMIN_PASSWORD: 'Senha-Principal-123', PUBLIC_API_URL: 'https://api.teste', ALLOWED_ORIGIN: '', MASTER_KEY: MASTER };
@@ -128,6 +129,15 @@ async function saveClient(path, token, clientName, withImage) {
 }
 const names = async (path, token) => { const s = await must(call(path + '/api/admin/state', { token })); return ((s.state || s).clients || []).map(c => c.name); };
 const stateOf = async (path, token) => { const s = await must(call(path + '/api/admin/state', { token })); return s.state || s; };
+await test('Preparação fiscal: cada empresa mantém seu município e UF isolados', async () => {
+  await must(call('/t/empresa-b/api/admin/operations', {method:'POST', token:tokenB, body:{action:'fiscal-config',config:{city:'Campinas',uf:'SP',documentType:'servico',secret:'descartar'}}}));
+  await must(call('/t/empresa-c/api/admin/operations', {method:'POST', token:tokenC, body:{action:'fiscal-config',config:{city:'Recife',uf:'PE',documentType:'indefinido'}}}));
+  assert.deepEqual((await stateOf('/t/empresa-b',tokenB)).settings.fiscalPreparation,{city:'Campinas',uf:'SP',documentType:'servico'});
+  assert.deepEqual((await stateOf('/t/empresa-c',tokenC)).settings.fiscalPreparation,{city:'Recife',uf:'PE',documentType:'indefinido'});
+  assert.equal((await stateOf('',baseToken)).settings.fiscalPreparation,undefined);
+  await denied(call('/t/empresa-c/api/admin/operations',{method:'POST',token:tokenB,body:{action:'fiscal-config',config:{city:'Campinas',uf:'SP'}}}));
+  assert.equal((await stateOf('/t/empresa-c',tokenC)).settings.fiscalPreparation.city,'Recife');
+});
 await test('Dados: cada empresa vê só os próprios clientes e o próprio nome', async () => {
   await saveClient('', baseToken, 'Cliente da Principal', true);
   await saveClient('/t/empresa-b', tokenB, 'Cliente da B', true);
@@ -151,6 +161,19 @@ await test('Dados: cada empresa vê só os próprios clientes e o próprio nome'
   assert.equal((await stateOf('/t/empresa-c', tokenC)).settings.company, 'Extintores C');
   assert.equal((await stateOf('', baseToken)).settings.company, '', 'a principal continua em branco');
   const pub = await must(call('/t/empresa-b/api/public')); assert.deepEqual(pub.settings, { company: 'Extintores B', logo: '' });
+});
+await test('Etiqueta QR: vínculo da empresa, dados mínimos e acesso autorizado', async () => {
+  const path='/t/empresa-b',clientId='cli-Cliente da B',state=await stateOf(path,tokenB);
+  const model=registrationCatalog(state).equipment.find(row=>row.maintenanceAllowed!==false);
+  assert.ok(model);
+  await must(call(path+'/api/admin/operations',{method:'POST',token:tokenB,body:{action:'equipment-location',id:'place-001',clientId,name:'Bloco A',address:'Endereço de teste'}}));
+  await must(call(path+'/api/admin/operations',{method:'POST',token:tokenB,body:{action:'equipment-save',id:'fixture-asset-123',clientId,locationId:'place-001',type:model.type,kg:model.kg,area:'Sala técnica',serial:'SÉRIE-PRIVADA'}}));
+  const label=await must(call(path+'/api/admin/equipment-label?id=fixture-asset-123',{token:tokenB}));
+  const url=new URL(label.link);assert.equal(url.origin,'https://eusouods.github.io');assert.equal(url.searchParams.get('empresa'),'empresa-b');assert.equal(url.searchParams.get('equipamento'),label.code);
+  assert.ok(!label.link.includes('PRIVADA'));assert.match(label.qr,/^data:image\/svg\+xml;base64,/);
+  await denied(call(path+'/api/admin/equipment-label?id=fixture-asset-123'));
+  await denied(call(path+'/api/admin/equipment-label?id=fixture-asset-123',{token:tokenC}));
+  assert.equal((await call('/t/empresa-c/api/admin/equipment-label?id=fixture-asset-123',{token:tokenC})).status,404);
 });
 await test('Dados: tabelas separadas de fato no banco', () => {
   const rows = sql => env.DB.raw.prepare(sql).all();

@@ -55,7 +55,7 @@
     return result;
   };
   if (location.pathname.replace(/\/$/, '') === '/entregas') {
-    history.replaceState({}, '', '/painel');
+    history.replaceState({}, '', new URL('./painel'+location.search, document.currentScript?.src || location.href).pathname+location.search);
     setTimeout(() => window.go?.('overview'), 0);
   }
 })();

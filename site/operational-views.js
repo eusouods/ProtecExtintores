@@ -7,7 +7,7 @@
   const status = order => cancelled(order) ? 'Cancelado' : order.closed ? 'Finalizado' : inReview(order) ? 'Em revisão' : 'Em andamento';
   const orderDate = order => String(order.date || order.createdAt || '').slice(0, 10);
   const orderValue = order => Number(order.finance?.revenueCents != null ? Number(order.finance.revenueCents) / 100 : order.price) || 0;
-  const isAdmin = () => localStorage.getItem('protecextintores_role') === 'admin' && !document.getElementById('dashboard').classList.contains('hidden');
+  const isAdmin = () => localStorage.getItem(window.protecStorageKey('protecextintores_role')) === 'admin' && !document.getElementById('dashboard').classList.contains('hidden');
   const monthLabel = month => new Date(month + '-01T12:00:00').toLocaleDateString('pt-BR', {month:'long',year:'numeric'});
   const monthKey = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
   const buttonRow = (type, id, name, caption) => `<button type="button" class="record-row" data-alert-kind="${type}" data-alert-key="${esc(id)}"><span><b>${esc(name)}</b><small>${esc(caption)}</small></span><span aria-hidden="true">›</span></button>`;

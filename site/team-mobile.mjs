@@ -158,7 +158,7 @@ function mount(role) {
 
 function sync() {
   queued = false;
-  const role = localStorage.getItem('protecextintores_role');
+  const role = localStorage.getItem(window.protecStorageKey('protecextintores_role'));
   const main = root.querySelector('.employee-main');
   if (!['employee', 'seller'].includes(role) || !main || root.classList.contains('hidden') || root.querySelector('[data-offline-locked]')) {
     if (sheet?.open) sheet.close();
@@ -167,7 +167,7 @@ function sync() {
     account = '';
     return;
   }
-  const nextAccount = role + ':' + (localStorage.getItem('protecextintores_username') || '');
+  const nextAccount = role + ':' + (localStorage.getItem(window.protecStorageKey('protecextintores_username')) || '');
   const accountChanged = account !== nextAccount;
   if (accountChanged) current = 'overview';
   account = nextAccount;

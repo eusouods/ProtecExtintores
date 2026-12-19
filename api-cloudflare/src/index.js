@@ -10,7 +10,7 @@ import {handleOffline} from './offline.mjs';
 import {isPaused,activeWork,applyOperation} from '../../site/offline-rules.mjs';
 import {handleOperations,allowedParts,employeeHistory,sellerHistory} from './operations.mjs';
 import { create as createQRCode } from 'qrcode/lib/core/qrcode.js';
-import {equipmentCode,equipmentRegistry,protectEquipmentOrderLinks} from '../../site/equipment-registry.mjs';
+import {equipmentCode,equipmentLink,equipmentRegistry,protectEquipmentOrderLinks} from '../../site/equipment-registry.mjs';
 
 const DEFAULT_STAGES = ['Solicitado','Recebido','Em manutenção','Pintando','Inspeção final','Concluído'];
 const PARTS = ['Válvula M30','Válvula de CO₂','Sifão','Manômetro','Mangueira','Difusor','Outro'];
@@ -289,7 +289,8 @@ if(path==='/api/admin/equipment-label'&&method==='GET'){
  const state=await readState(env),asset=equipmentRegistry(state).equipment.find(item=>item.id===url.searchParams.get('id')&&!item.archivedAt);
  if(!asset||!state.clients.some(client=>client.id===asset.clientId&&client.active!==false))return json({error:'Equipamento não encontrado.'},404);
  const code=equipmentCode(asset.id);
- return json({code,qr:qrDataUrl(code)});
+ const link=equipmentLink(asset.id,env.COMPANY.slug);
+ return json({code,link,qr:qrDataUrl(link)});
 }
  if(path==='/api/admin/pix-provider'&&(method==='GET'||method==='POST')){let session=await auth(request,env,'admin');if(!session)return json({error:'Acesso restrito ao administrador.'},403);try{if(method==='GET')return json(pixSafeConfig(await loadPixProviderConfig(env)));let d=await parseBody(request),old=await loadPixProviderConfig(env),providerName=String(d.providerName||'').trim().slice(0,80),apiBaseUrl=pixHttpsUrl(d.apiBaseUrl,'URL base da API Pix'),tokenUrl=pixHttpsUrl(d.tokenUrl,'URL do token OAuth'),clientId=String(d.clientId||'').trim().slice(0,200),sameCredentials=Boolean(old&&old.providerName===providerName&&old.apiBaseUrl===apiBaseUrl&&old.tokenUrl===tokenUrl&&old.clientId===clientId),clientSecret=d.clearClientSecret?'':String(d.clientSecret||'').trim().slice(0,2000)||(sameCredentials?old.clientSecret:'');let config={providerName,apiBaseUrl,tokenUrl,clientId,clientSecret,scope:String(d.scope||'').trim().slice(0,500),pixKey:String(d.pixKey||'').trim().slice(0,100),mtlsBinding:String(d.mtlsBinding||'').trim(),webhookToken:old?.webhookToken||randomHex(32),enabled:Boolean(d.enabled),updatedAt:now()};if(!config.providerName||!config.clientId||!config.pixKey)throw Error('Informe provedor, Client ID e chave Pix.');if(config.mtlsBinding&&!/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(config.mtlsBinding))throw Error('Nome do binding mTLS inválido.');if(config.enabled&&!config.clientSecret)throw Error('Informe o Client Secret para ativar a integração.');await storePixProviderConfig(env,config);return json(pixSafeConfig(config))}catch(error){return json({error:error.message||'Não foi possível salvar a configuração Pix.'},400)}}
  if(path==='/api/admin/pix-provider/test'&&method==='POST'){let session=await auth(request,env,'admin');if(!session)return json({error:'Acesso restrito ao administrador.'},403);try{let config=await loadPixProviderConfig(env);if(!config?.enabled)return json({error:'Salve e ative a integração antes de testar.'},400);let token=await pixAccessToken(env,config),webhookUrl=(env.PUBLIC_API_URL||new URL(request.url).origin).replace(/\/$/,'')+'/api/pix/webhook/'+config.webhookToken;await pixApiRequest(env,config,token,'webhook/'+encodeURIComponent(config.pixKey),'PUT',{webhookUrl});return json({ok:true,message:'Autenticação validada e webhook Pix registrado.'})}catch(error){return json({error:error.message||'Falha ao testar a integração Pix.'},400)}}

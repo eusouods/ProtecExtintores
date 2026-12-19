@@ -1,10 +1,10 @@
-import {openInventoryEntry} from './inventory-ui.mjs?v=protec-interface-82';
-import {registrationCatalog,complementDefinitions,billingOwner} from './service-rules.mjs?v=protec-interface-82';
-import {PRICE_SOURCES,minimumRate,minimumSaleRate,saleMinimumKey,equipmentKey,powderCapacity,powderEntryReversal} from './workshop-rules.mjs?v=protec-interface-82';
+import {openInventoryEntry} from './inventory-ui.mjs?v=protec-interface-83';
+import {registrationCatalog,complementDefinitions,billingOwner} from './service-rules.mjs?v=protec-interface-83';
+import {PRICE_SOURCES,minimumRate,minimumSaleRate,saleMinimumKey,equipmentKey,powderCapacity,powderEntryReversal} from './workshop-rules.mjs?v=protec-interface-83';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const when=v=>v?new Date(v).toLocaleString('pt-BR'):'—';
-const role=()=>localStorage.getItem('protecextintores_role');
+const role=()=>localStorage.getItem(window.protecStorageKey('protecextintores_role'));
 async function command(data){const response=await window.apiCall('/api/admin/operations','POST',data),result=await window.apiJson(response);if(!response.ok)throw Error(result.error||'Não foi possível salvar.');db=result.state;window.saveLocal();return result;}
 export function paintingField(s){return `<label class="form-field">Quantidade total de pinturas<select name="quantity" required>${Array.from({length:(s.items?.length||0)+1},(_,n)=>`<option value="${n}" ${n===Number(s.paintingQuantity||0)?'selected':''}>${n}${n===0?' · nenhuma pintura':''}</option>`).join('')}</select></label><p class="ops-note">Uma quantidade para toda a ordem. Não é necessário identificar quais extintores foram pintados.</p>`;}
 export function powderFields(s){

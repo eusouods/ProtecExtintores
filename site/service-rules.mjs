@@ -1,5 +1,6 @@
-import {maintenanceSuggestion,saleSuggestion,partSuggestion,complementSuggestion,minimumRate,minimumSaleRate,workshopAdminOperation,powderCapacity} from './workshop-rules.mjs?v=protec-interface-82';
-import {applyRegistryChange,registryChoices} from './equipment-registry.mjs?v=protec-interface-82';
+import {maintenanceSuggestion,saleSuggestion,partSuggestion,complementSuggestion,minimumRate,minimumSaleRate,workshopAdminOperation,powderCapacity} from './workshop-rules.mjs?v=protec-interface-83';
+import {applyRegistryChange,registryChoices} from './equipment-registry.mjs?v=protec-interface-83';
+import {normalizeFiscalSetup} from './fiscal-preparation.mjs?v=protec-interface-83';
 export const SALE_CONDITIONS=[{value:'new',label:'Novo lacrado',hasRing:false},{value:'refurbished',label:'Seminovo revisado',hasRing:true}];
 export const PART_NAMES = ['Válvula M30','Válvula de CO₂','Sifão','Manômetro','Mangueira','Difusor','Outro'];
 export const REGISTRATION_SERVICES=['Manutenção','Inspeção','Recarga','Teste hidrostático','Instalação','Pintura','Substituição de peças','Teste de mangueira de hidrante','Fornecimento de extintores','Compra de extintores'];
@@ -319,7 +320,11 @@ export function applyAdminOperation(state,data,username,at){
    return {equipmentRegistryChange:true};
  }
  const workshop=workshopAdminOperation(state,data,username,at);if(workshop)return workshop;
-  if(data.action==='save-catalog'){
+  if(data.action==='fiscal-config'){
+    const config = normalizeFiscalSetup(data.config);
+    state.settings ||= {};
+    state.settings.fiscalPreparation = config;
+  }else if(data.action==='save-catalog'){
     state.costCatalog ||= [];
     const name=cleanText(data.name),category=cleanText(data.category,60),kg=cleanText(data.kg,12);
     if(!name)throw Error('Informe o nome do item.');

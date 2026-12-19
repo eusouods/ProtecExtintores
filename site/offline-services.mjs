@@ -1,14 +1,14 @@
-import {paintingField,powderFields,powderPayload} from './workshop-ui.mjs?v=protec-interface-82';
-import {equipmentGroups,powderCapacity} from './workshop-rules.mjs?v=protec-interface-82';
-import './service-management.mjs?v=protec-interface-82';
-import {openOrderDetail,enhanceRegistrationSteps} from './operations-ui.mjs?v=protec-interface-82';
-import {vault,nativeCall} from './offline-vault.mjs?v=protec-interface-82';
-import {applyOperation,replayLocal,isPaused,adminChanges,applyAdminChanges,stageFlow} from './offline-rules.mjs?v=protec-interface-82';
-import {PART_NAMES,completed,cancelled,applyAdminOperation,finalizeAdminOrder,updateAdminOrder,preserveAndCapture,registrationCatalog,registrationQuote,normalizeRegistration,SALE_CONDITIONS,complementDefinitions,validateComplementSettings,registrationContacts,registrationCapacityAllowed,localDay,employeeCreatedService,employeeServiceView} from './service-rules.mjs?v=protec-interface-82';
+import {paintingField,powderFields,powderPayload} from './workshop-ui.mjs?v=protec-interface-83';
+import {equipmentGroups,powderCapacity} from './workshop-rules.mjs?v=protec-interface-83';
+import './service-management.mjs?v=protec-interface-83';
+import {openOrderDetail,enhanceRegistrationSteps} from './operations-ui.mjs?v=protec-interface-83';
+import {vault,nativeCall} from './offline-vault.mjs?v=protec-interface-83';
+import {applyOperation,replayLocal,isPaused,adminChanges,applyAdminChanges,stageFlow} from './offline-rules.mjs?v=protec-interface-83';
+import {PART_NAMES,completed,cancelled,applyAdminOperation,finalizeAdminOrder,updateAdminOrder,preserveAndCapture,registrationCatalog,registrationQuote,normalizeRegistration,SALE_CONDITIONS,complementDefinitions,validateComplementSettings,registrationContacts,registrationCapacityAllowed,localDay,employeeCreatedService,employeeServiceView} from './service-rules.mjs?v=protec-interface-83';
 
-const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./offline-services.css?v=protec-interface-82',import.meta.url);document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./offline-services.css?v=protec-interface-83',import.meta.url);document.head.append(css);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const tokenKey='protecextintores_session',roleKey='protecextintores_role';
+const tokenKey=window.protecStorageKey('protecextintores_session'),roleKey=window.protecStorageKey('protecextintores_role');
 const base=String(window.API_BASE_URL || (typeof API_BASE_URL!=='undefined'?API_BASE_URL:''));
 const rawApi=window.apiCall;
 const registrationDraftWrites=new Map();
@@ -273,7 +273,7 @@ window.chooseEmployeeNextStep=id=>staffAction('painting',id);
 window.advanceEmployeeService=(id,status)=>enqueue('stage',id,{status});
 window.acceptEmployeeService=id=>staffAction('claim',id);
 window.offlineServices={prepare,sync,showSync:()=>openSyncDetails(false),sendToAdmin:id=>staffAction('ownership-request',id).catch(e=>notify(friendly(e))),pauseService:id=>staffAction('pause',id).catch(e=>notify(friendly(e))),statusFor:syncStatus,openDetails:id=>{const s=services.find(s=>s.id===id)||(profile?.available||[]).find(s=>s.id===id);if(s)details(s)},get powderStock(){return profile?.powderStock||null},flowFor:()=>stageFlow(profile?.settings||{}),get actorId(){return profile?.actor?.id},get services(){return services},get ready(){return Boolean(allowed())},get locked(){return locked},vault};
-window.offlineServices.hasRegistrationDraft=async()=>Boolean((active&&accountToken===localStorage.getItem(tokenKey)&&profile?.role===localStorage.getItem(roleKey)&&await vault.get('draft:'+active+':create'))||await vault.get('draft:online:'+localStorage.getItem(roleKey)+':'+localStorage.getItem('protecextintores_username')+':create'));
+window.offlineServices.hasRegistrationDraft=async()=>Boolean((active&&accountToken===localStorage.getItem(tokenKey)&&profile?.role===localStorage.getItem(roleKey)&&await vault.get('draft:'+active+':create'))||await vault.get('draft:online:'+localStorage.getItem(roleKey)+':'+localStorage.getItem(window.protecStorageKey('protecextintores_username'))+':create'));
 window.addEventListener('protec-team-session-verified',()=>{
  const verified=window.protecVerifiedTeamSession;
  if(!verified||verified.token!==localStorage.getItem(tokenKey)||verified.role!==localStorage.getItem(roleKey)||allowed())return;
@@ -339,10 +339,10 @@ async function registration(role,initialDraft){
  const complementsSupported=backendProtocol>=5,complementsEnabled=true;
  const contactsEnabled=backendProtocol>=6;
  const directory=isAdmin?registrationContacts(db,{role:'admin'}):metadata?.registrationContacts||(!onlineOnly?profile?.registrationContacts:null)||{clients:[],sellers:[]};
- const actorName=metadata?.actor?.name||(!isAdmin&&!onlineOnly?profile.actor.name:'')||localStorage.getItem('protecextintores_username')||'sua conta';
- const formAccount=isAdmin?'admin:'+localStorage.getItem('protecextintores_username'):onlineOnly?'online:'+role+':'+localStorage.getItem('protecextintores_username'):active;
+ const actorName=metadata?.actor?.name||(!isAdmin&&!onlineOnly?profile.actor.name:'')||localStorage.getItem(window.protecStorageKey('protecextintores_username'))||'sua conta';
+ const formAccount=isAdmin?'admin:'+localStorage.getItem(window.protecStorageKey('protecextintores_username')):onlineOnly?'online:'+role+':'+localStorage.getItem(window.protecStorageKey('protecextintores_username')):active;
  const key=isAdmin?'draft:'+formAccount+':create':onlineOnly?'draft:'+formAccount+':create':`draft:${active}:create`;
- const onlineDraftKey='draft:online:'+role+':'+localStorage.getItem('protecextintores_username')+':create';
+ const onlineDraftKey='draft:online:'+role+':'+localStorage.getItem(window.protecStorageKey('protecextintores_username'))+':create';
  await Promise.all([registrationDraftWrites.get(key),registrationDraftWrites.get(onlineDraftKey)].map(p=>Promise.resolve(p).catch(()=>{})));
  const recoveredDraft=initialDraft||await vault.get(key).catch(()=>null)||(!isAdmin&&!onlineOnly?await vault.get(onlineDraftKey).catch(()=>null):null);
   const draft=recoveredDraft||{date:localDay(new Date()),items:[{type:'',kg:'',qty:1}]};
@@ -446,8 +446,8 @@ async function registration(role,initialDraft){
   registryCode.value='';
  };
  form.querySelector('[data-add-registered]').onclick=()=>{
-  const code=registryCode.value.trim().toUpperCase();
-  const asset=assetsForClient().find(item=>code?equipmentCode(item.id)===code:item.id===registrySelect.value);
+  const entered=registryCode.value.trim(),code=entered?parseEquipmentLabel(entered,window.PROTEC_COMPANY):'';
+  const asset=assetsForClient().find(item=>entered?Boolean(code)&&equipmentCode(item.id)===code:item.id===registrySelect.value);
   if(!asset)return notify('Selecione um equipamento ou confira o código da etiqueta do cliente.');
   const rows=[...form.querySelectorAll('[data-equipment-row]')];
   const seed=rows.find(row=>!row.dataset.equipmentId&&!row.querySelector('[data-type]').value&&
@@ -630,7 +630,7 @@ async function serviceModal(serviceId,title,body,onSave,label='Salvar'){
 function duration(file){return new Promise((resolve,reject)=>{const video=document.createElement('video'),url=URL.createObjectURL(file);let settled=false,seeking=false;const timer=setTimeout(()=>done(Error('Não foi possível conferir a duração do vídeo.')),15000);const done=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);video.onloadedmetadata=video.onseeked=video.ondurationchange=video.onerror=null;video.removeAttribute('src');video.load();URL.revokeObjectURL(url);error?reject(error):resolve(value)};const check=()=>{if(Number.isFinite(video.duration)&&video.duration>0){done(null,video.duration);return}if(!seeking){seeking=true;video.currentTime=1e100}};video.preload='metadata';video.onloadedmetadata=check;video.ondurationchange=()=>{if(Number.isFinite(video.duration)&&video.duration>0)done(null,video.duration)};video.onseeked=()=>{const seconds=Number.isFinite(video.duration)?video.duration:video.currentTime;done(!Number.isFinite(seconds)||seconds<=0?Error('Duração de vídeo inválida.'):null,seconds)};video.onerror=()=>done(Error('Este aparelho não conseguiu ler o vídeo.'));video.src=url})}
 
 let shellPreparing=null,shellReady=false,shellError='';
-const shellVersion='protec-interface-82';
+const shellVersion='protec-interface-83';
 async function prepareShell(account=''){
  if(!vault.native())return;
  if(shellPreparing)return shellPreparing;
@@ -1016,4 +1016,4 @@ window.settings=function(container){
  rate.onsubmit=async event=>{event.preventDefault();const c=current();if(!c)return;const previous=structuredClone(db.settings.registrationComplements),variant=rate.elements.variant.value,price=rate.elements.price.value===''?null:Number(rate.elements.price.value),cost=rate.elements.cost.value===''?null:Number(rate.elements.cost.value);try{store({...c,prices:{...c.prices,[variant]:price},costs:{...c.costs,[variant]:cost}});validateComplementSettings(db);if(!await window.save())throw Error('Não foi possível salvar o preço.');status.textContent='Preço e custo salvos. Apenas o preço sugerido é enviado à equipe.';}catch(error){db.settings.registrationComplements=previous;notify(error.message);}};
  refresh('wall-support');container.append(card);
 };
-import {equipmentCode,registrationAsset} from './equipment-registry.mjs?v=protec-interface-82';
+import {equipmentCode,parseEquipmentLabel,registrationAsset} from './equipment-registry.mjs?v=protec-interface-83';

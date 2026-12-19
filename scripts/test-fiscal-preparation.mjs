@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { fiscalReadiness, normalizeFiscalSetup } from '../site/fiscal-preparation.mjs';
+import { applyAdminOperation } from '../site/service-rules.mjs';
+
+assert.equal(fiscalReadiness(null, 'admin'), null);
+assert.equal(fiscalReadiness({closed: false}, 'admin'), null);
+assert.equal(fiscalReadiness({closed: true, cancelledAt: '2026-01-01'}, 'admin'), null);
+assert.equal(fiscalReadiness({closed: true, status: 'Cancelado'}, 'admin'), null);
+assert.equal(fiscalReadiness({closed: true}, 'employee'), null);
+assert.equal(fiscalReadiness({closed: true}, 'seller'), null);
+assert.equal(fiscalReadiness({closed: true}, ''), null);
+const result = fiscalReadiness({closed: true}, 'admin');
+assert.equal(result.status, 'Emissão não configurada');
+assert.match(result.explanation, /nenhuma nota fiscal foi emitida/);
+assert.deepEqual(normalizeFiscalSetup({city:'  São   Paulo  ',uf:'sp',documentType:'servico',secret:'não salvar'}), {city:'São Paulo',uf:'SP',documentType:'servico'});
+for (const config of [{city:'X',uf:'SP'}, {city:'Campinas',uf:'XX'}, {city:'Campinas',uf:'SP',documentType:'livre'}, {city:'<script>',uf:'SP'}]) assert.throws(()=>normalizeFiscalSetup(config));
+const first={settings:{},services:[]},second={settings:{},services:[]};
+applyAdminOperation(first,{action:'fiscal-config',config:{city:'Campinas',uf:'SP',documentType:'indefinido'}},'admin','2026-01-01');
+assert.deepEqual(first.settings.fiscalPreparation,{city:'Campinas',uf:'SP',documentType:'indefinido'});
+assert.equal(second.settings.fiscalPreparation,undefined);
+assert.throws(()=>applyAdminOperation(first,{action:'fiscal-config',config:{city:'X',uf:'SP'}},'admin','2026-01-01'));
+assert.equal(first.settings.fiscalPreparation.city,'Campinas');
+assert.equal(fiscalReadiness({closed:true},'admin',first.settings.fiscalPreparation).location,'Campinas / SP');
+console.log('Conferência fiscal: serviços finalizados, cancelados e permissões verificados.');

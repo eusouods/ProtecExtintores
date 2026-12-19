@@ -4,6 +4,23 @@ const text = (value, size) => String(value ?? '').trim().slice(0, size);
 const conflict = message => Object.assign(Error(message), { status: 409 });
 const emptyRegistry = () => ({ locations: [], equipment: [] });
 export const equipmentCode = id => 'PX-' + String(id).replaceAll('-', '').slice(0, 12).toUpperCase();
+export function equipmentLink(id, companySlug) {
+  if (!/^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/.test(String(companySlug || ''))) throw Error('Empresa inválida para etiqueta.');
+  const url = new URL('https://eusouods.github.io/ProtecExtintores/');
+  url.searchParams.set('empresa', companySlug);
+  url.searchParams.set('equipamento', equipmentCode(id));
+  return url.toString();
+}
+export function parseEquipmentLabel(value, companySlug) {
+  const input = String(value || '').trim();
+  if (/^PX-[A-Z0-9_]{8,12}$/i.test(input)) return input.toUpperCase();
+  try {
+    const url = new URL(input);
+    if (url.origin !== 'https://eusouods.github.io' || url.pathname !== '/ProtecExtintores/' || url.searchParams.getAll('empresa').length !== 1 || url.searchParams.get('empresa') !== companySlug || url.searchParams.getAll('equipamento').length !== 1) return '';
+    const code = url.searchParams.get('equipamento');
+    return /^PX-[A-Z0-9_]{8,12}$/.test(code || '') ? code : '';
+  } catch { return ''; }
+}
 export const equipmentRegistry = state => state.equipmentRegistry || emptyRegistry();
 
 export function registryChoices(state, clients) {
