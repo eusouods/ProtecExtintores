@@ -181,6 +181,7 @@ await test('Tentativas de adivinhar a chave são bloqueadas por IP', async () =>
   let blocked = false;
   for (let i = 0; i < 20 && !blocked; i++) blocked = (await call('/api/master/login', { method: 'POST', ip: '198.51.100.77', body: { key: 'tentativa-numero-' + i + '-xxxxxxxx' } })).status === 429;
   assert.ok(blocked, 'deveria bloquear depois de várias tentativas erradas');
+  await must(call('/api/login', { method: 'POST', ip: '198.51.100.77', body: { username: 'admin', password: 'Senha-Principal-123' } }));
   await must(call('/api/master/login', { method: 'POST', ip: '198.51.100.77', body: { key: KEY } }), 429);
   await must(call('/api/master/login', { method: 'POST', ip: '198.51.100.88', body: { key: KEY } }));
 });

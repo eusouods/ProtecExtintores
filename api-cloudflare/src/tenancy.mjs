@@ -154,7 +154,14 @@ const objectInfo = (o, strip) => ({
 // os arquivos das outras empresas (por isso a listagem dela filtra "c<N>/").
 export function scopedMedia(bucket, keyPrefix) {
   if (!bucket) return bucket;
-  const add = key => keyPrefix + key;
+  const add = key => {
+    // A empresa principal usa a raiz do bucket. A filtragem de listagem não
+    // protege leituras, gravações ou exclusões feitas com uma chave conhecida.
+    if (typeof key !== 'string' || (!keyPrefix && /^c\d+\//.test(key))) {
+      throw isolationError('Chave de arquivo reservada a outra empresa.');
+    }
+    return keyPrefix + key;
+  };
   const strip = key => keyPrefix && key.startsWith(keyPrefix) ? key.slice(keyPrefix.length) : key;
   return {
     get: (key, options) => bucket.get(add(key), options),

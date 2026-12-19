@@ -35,14 +35,14 @@ async function authorize(request, env, deps) {
   if (bearer) return (await hasSession(env, deps, bearer.toLowerCase())) ? null : reply({ error: 'Sessão expirada.' }, 401);
   const sent = request.headers.get('X-Master-Key');
   if (!sent) return reply({ error: 'Chave de gestão necessária.' }, 401);
-  if (await deps.loginLimited(request, env)) return reply({ error: 'Muitas tentativas. Aguarde 15 minutos.' }, 429);
+  if (await deps.loginLimited(request, env, 'master')) return reply({ error: 'Muitas tentativas. Aguarde 15 minutos.' }, 429);
   if (!(await keyMatches(deps, sent, env.MASTER_KEY))) return reply({ error: 'Chave de gestão inválida.' }, 401);
   await clearAttempts(request, env, deps);
   return null;
 }
 
 async function clearAttempts(request, env, deps) {
-  await env.DB.prepare('DELETE FROM login_attempts WHERE ip_hash=?').bind(await deps.digest(request.headers.get('CF-Connecting-IP') || 'unknown')).run();
+  await env.DB.prepare('DELETE FROM login_attempts WHERE ip_hash=?').bind(await deps.digest('master:' + (request.headers.get('CF-Connecting-IP') || 'unknown'))).run();
 }
 
 async function statsOf(env, company) {
@@ -178,7 +178,7 @@ export async function handleMaster(request, env, deps) {
   }
 
   if (path === '/api/master/login' && method === 'POST') {
-    if (await deps.loginLimited(request, env)) return reply({ error: 'Muitas tentativas. Aguarde 15 minutos.' }, 429);
+    if (await deps.loginLimited(request, env, 'master')) return reply({ error: 'Muitas tentativas. Aguarde 15 minutos.' }, 429);
     const data = await request.json().catch(() => ({}));
     if (!(await keyMatches(deps, data.key, key))) return reply({ error: 'Chave de gestão inválida.' }, 401);
     await clearAttempts(request, env, deps);
