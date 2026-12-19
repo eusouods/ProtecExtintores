@@ -9,11 +9,15 @@ window.PROTEC_API_BASE_URL = 'https://protecextintores-api.eusouods.workers.dev'
   const params = new URLSearchParams(location.search);
   const requested = params.getAll('empresa');
   const asked = (requested[0] || '').trim().toLowerCase();
-  const slug = requested.length === 0 ? PRINCIPAL : requested.length === 1 && valid(asked) ? asked : '__invalid__';
+  const root = requested.length === 0;
+  const slug = root ? PRINCIPAL : requested.length === 1 && valid(asked) ? asked : '__invalid__';
   window.PROTEC_COMPANY = slug;
-  window.protecStorageKey = key => 'protec-company:' + slug + ':' + key;
+  const scope = root ? '__principal__' : slug;
+  window.PROTEC_STORAGE_SCOPE = scope;
+  window.protecStorageKey = key => 'protec-company:' + scope + ':' + key;
+  if (root) { try { const canonical = localStorage.getItem(window.protecStorageKey('canonical-slug')); if (valid(canonical || '')) window.PROTEC_COMPANY = canonical; } catch {} }
   if (slug === '__invalid__') window.PROTEC_API_BASE_URL = '';
-  else if (slug !== PRINCIPAL) window.PROTEC_API_BASE_URL = window.PROTEC_API_BASE_URL.replace(/\/$/, '') + '/t/' + slug;
+  else if (!root) window.PROTEC_API_BASE_URL = window.PROTEC_API_BASE_URL.replace(/\/$/, '') + '/t/' + slug;
 })();
 // Client ID OAuth público do Google. Preencha após criar o cliente OAuth Web.
 window.PROTEC_GOOGLE_CLIENT_ID = '';

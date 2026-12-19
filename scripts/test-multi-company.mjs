@@ -93,6 +93,35 @@ await test('Sessão: o token de uma empresa não vale em outra', async () => {
   for (const [path, token] of [['/api/admin/state', tokenB], ['/t/empresa-c/api/admin/state', tokenB], ['/t/empresa-b/api/admin/state', baseToken], ['/t/empresa-b/api/admin/state', tokenC], ['/t/protec/api/admin/state', tokenC]])
     await denied(call(path, { token }));
 });
+await test('Delegação: sessão mestre, empresa, expiração, logout e auditoria', async () => {
+  await must(call('/api/master/companies/empresa-b/delegate',{method:'POST',headers:master}),401);
+  const owner=(await must(call('/api/master/login',{method:'POST',body:{key:MASTER}}))).token;
+  const delegated=await must(call('/api/master/companies/empresa-b/delegate',{method:'POST',token:owner}));
+  assert.equal(delegated.company.slug,'empresa-b');assert.equal(delegated.role,'admin');assert.ok(delegated.expiresInSeconds<=600);
+  await must(call('/t/empresa-b/api/admin/state',{token:delegated.token}));
+  await denied(call('/t/empresa-c/api/admin/state',{token:delegated.token}));
+  await denied(call('/api/admin/state',{token:delegated.token}));
+  await denied(call('/api/master/companies',{token:delegated.token}));
+  await denied(call('/t/empresa-b/api/employee/services',{token:delegated.token}));
+  const events=(await must(call('/api/master/audit',{token:owner}))).events;
+  assert.ok(events.some(e=>e.company_id===delegated.company.id&&e.actor==='gestor-principal'&&e.path==='/api/admin/state'));
+  assert.ok(!JSON.stringify(events).includes(delegated.token));
+  await must(call('/t/empresa-b/api/logout',{method:'POST',token:delegated.token}));
+  await denied(call('/t/empresa-b/api/admin/state',{token:delegated.token}));
+  const second=(await must(call('/api/master/companies/empresa-b/delegate',{method:'POST',token:owner}))).token;
+  await must(call('/api/master/companies/empresa-b',{method:'PATCH',headers:master,body:{status:'suspended'}}));
+  await must(call('/t/empresa-b/api/admin/state',{token:second}),403);
+  await must(call('/api/master/companies/empresa-b',{method:'PATCH',headers:master,body:{status:'active'}}));
+  await denied(call('/t/empresa-b/api/admin/state',{token:second}));
+  const afterReactivation=(await must(call('/api/master/companies/empresa-b/delegate',{method:'POST',token:owner}))).token;
+  await must(call('/t/empresa-b/api/admin/state',{token:afterReactivation}));
+  await must(call('/api/master/logout',{method:'POST',token:owner}));
+  await denied(call('/t/empresa-b/api/admin/state',{token:afterReactivation}));
+  const expiring=(await must(call('/api/master/login',{method:'POST',body:{key:MASTER}}))).token;
+  const third=(await must(call('/api/master/companies/empresa-b/delegate',{method:'POST',token:expiring}))).token;
+  env.DB.raw.exec('UPDATE master_sessions SET expires_at=1');
+  await denied(call('/t/empresa-b/api/admin/state',{token:third}));
+});
 await test('Empresa inexistente, suspensa ou com defeito', async () => {
   await must(call('/t/nao-existe/api/capabilities'), 404);
   env.DB.raw.exec("UPDATE companies SET status='suspended' WHERE slug='empresa-c'");
@@ -295,6 +324,13 @@ await test('Sem a migração 0006: a empresa principal funciona e o cadastro de 
   await worker.scheduled({}, old, ctx); await new Promise(r => setTimeout(r, 50));
   assert.ok([...old.MEDIA.files.keys()].some(k => k.startsWith('backups/estado-')), 'backup da principal funcionou');
   assert.equal(old.DB.raw.prepare('SELECT slug FROM companies').all()[0].slug, 'protec', 'cadastro criado e preenchido sozinho');
+});
+await test('Login identifica a empresa principal mesmo com slug configurado', async () => {
+  const custom={...env,DB:makeD1(),MEDIA:makeR2(),DEFAULT_COMPANY_SLUG:'principal-custom'};
+  for(const path of ['/api/login','/t/principal-custom/api/login']) {
+    const response=await worker.fetch(new Request('https://api.teste'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'admin',password:'Senha-Principal-123'})}),custom,ctx);
+    assert.equal(response.status,200);const data=await response.json();assert.equal(data.company.id,1);assert.equal(data.company.slug,'principal-custom');
+  }
 });
 
 console.warn = originalWarn; console.error = originalError;

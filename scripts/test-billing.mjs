@@ -123,6 +123,7 @@ await test('Plano grátis (valor zero) e empresa sem plano nunca geram cobrança
 // ── bloqueio e liberação ────────────────────────────────────────────────────────────────────
 await test('Atraso: dentro da tolerância não bloqueia; passou, bloqueia sozinho; pagar libera na hora', async () => {
   const c = await newCompany('atrasada');
+  const delegated=(await must(call('/api/master/companies/atrasada/delegate',{method:'POST',bearer:token}))).token;
   await B.saveBilling(env, c.id, { planId: basic.id, dueDay: 10, graceDays: 5, autoBlock: true }, { now: at('2026-12-01') });
   const invoice = await B.createInvoice(env, c, { reference: '2026-12' }, { now: at('2026-12-01') });
   assert.equal(invoice.dueDate, '2026-12-10');
@@ -138,6 +139,7 @@ await test('Atraso: dentro da tolerância não bloqueia; passou, bloqueia sozinh
   await B.markPaid(env, invoice.id, { method: 'pix', note: 'Pix do João' }, { now: at('2026-12-17') });
   assert.equal(await B.reconcileCompany(env, c.id, { now: at('2026-12-17') }), 'unblocked');
   assert.equal(rowOf('atrasada').status, 'active'); assert.equal(billingRow(c.id).billing_blocked, 0);
+  assert.ok([401,403].includes((await call('/t/atrasada/api/admin/state',{bearer:delegated})).status),'delegação anterior ao bloqueio automático não retorna após pagamento');
   await must(tenantLogin('atrasada'));
   const paid = env.DB.raw.prepare('SELECT status,paid_at,method,note FROM billing_invoices WHERE id=?').get(invoice.id);
   assert.deepEqual({ ...paid }, { status: 'paid', paid_at: '2026-12-17', method: 'pix', note: 'Pix do João' });

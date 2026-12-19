@@ -29,7 +29,7 @@ export const TENANT_INDEXES = [
 ];
 // Tabelas COMPARTILHADAS por todas as empresas: o cadastro de empresas e os limitadores de
 // tentativas por IP (compartilhar o limite é proposital: trocar de empresa não zera o limite).
-export const GLOBAL_TABLES = ['companies', 'master_sessions', 'billing_plans', 'company_billing', 'billing_invoices', 'master_settings', 'login_attempts', 'customer_login_attempts', 'public_track_limits'];
+export const GLOBAL_TABLES = ['companies', 'master_sessions', 'master_delegations', 'master_access_events', 'billing_plans', 'company_billing', 'billing_invoices', 'master_settings', 'login_attempts', 'customer_login_attempts', 'public_track_limits'];
 export const GLOBAL_INDEXES = ['billing_invoices_status_idx'];
 const SYSTEM_TABLES = ['sqlite_master', 'sqlite_sequence', 'd1_migrations', 'json_each'];
 const HIDDEN_FROM_COMPANIES = new Set([...GLOBAL_TABLES, 'd1_migrations']);

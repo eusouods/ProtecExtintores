@@ -2,6 +2,7 @@
 // Sem esse segredo (ou com menos de 16 caracteres) nada disto existe: toda rota responde "não encontrado".
 import { BASE_COMPANY_ID, TENANT_TABLES, baseCompany, buildTenantEnv, ensureCompanies, listCompanies, provisionCompanyTables } from './tenancy.mjs';
 import { panelHeaders, renderPanel } from './master-panel.mjs';
+import { createDelegation, auditEvents, ensureDelegations } from './master-delegation.mjs';
 import { BillingError, billingOverview, cancelInvoice, companyBillingDetail, createInvoice, createPlan, ensureBilling, getSettings, listPlans, markPaid, reconcileCompany, runBilling, saveBilling, saveSettings, updatePlan } from './billing.mjs';
 
 const RESERVED_SLUGS = new Set(['api', 'media', 't', 'master', 'admin', 'www', 'app', 'static', 'site', 'login', 'painel']);
@@ -125,7 +126,10 @@ async function updateCompany(request, env, slug) {
     changes.push(['status', data.status]);
   }
   if (!changes.length) return reply({ error: 'Nada para alterar.' }, 400);
-  for (const [column, value] of changes) await env.DB.prepare('UPDATE companies SET ' + column + '=? WHERE id=?').bind(value, company.id).run();
+  if (data.status && data.status !== 'active') await ensureDelegations(env);
+  const updates=changes.map(([column,value])=>env.DB.prepare('UPDATE companies SET ' + column + '=? WHERE id=?').bind(value, company.id));
+  if(data.status && data.status !== 'active') updates.push(env.DB.prepare('DELETE FROM master_delegations WHERE company_id=?').bind(company.id));
+  await env.DB.batch(updates);
   if (data.status !== undefined) { await ensureBilling(env); await env.DB.prepare('UPDATE company_billing SET billing_blocked=0 WHERE company_id=?').bind(company.id).run(); }
   // O nome daqui é só a etiqueta de gestão: a identidade dentro do painel é configurada pelo dono da empresa.
   const fresh = await env.DB.prepare('SELECT id,slug,name,status,created_at FROM companies WHERE id=?').bind(company.id).first();
@@ -228,6 +232,7 @@ async function deleteCompany(request, env, slug) {
 
 async function dispatch(request, env, deps, method, seg, { slugOk, idOk }) {
   const [first, second, third] = seg;
+  if (first === 'audit' && seg.length === 1) return method === 'GET' ? reply({ events: await auditEvents(env) }) : wrongMethod();
   if (first === 'logout' && seg.length === 1) {
     if (method !== 'POST') return wrongMethod();
     const bearer = (request.headers.get('Authorization') || '').match(/^Bearer\s+([0-9a-f]{64})$/i)?.[1];
@@ -237,6 +242,13 @@ async function dispatch(request, env, deps, method, seg, { slugOk, idOk }) {
   if (first === 'companies') {
     if (!second) { if (method === 'GET') return reply(await overview(env)); if (method === 'POST') return createCompany(request, env, deps); return wrongMethod(); }
     if (!slugOk(second)) return notFound();
+    if (third === 'delegate') {
+      if (method !== 'POST') return wrongMethod();
+      const company = await findCompany(env, second);
+      if (!company) return reply({error:'Empresa não encontrada.'},404);
+      const result = await createDelegation(request, env, deps, company);
+      return result.error ? reply({error:result.error},result.status) : reply(result);
+    }
     if (!third) {
       if (method === 'PATCH') return updateCompany(request, env, second);
       if (method === 'DELETE') return deleteCompany(request, env, second);

@@ -10,6 +10,7 @@
 //  - Passada a tolerância, a empresa é bloqueada sozinha (se a opção estiver ligada) e é liberada
 //    assim que a cobrança atrasada for paga ou cancelada.
 import { BASE_COMPANY_ID, listCompanies } from './tenancy.mjs';
+import { ensureDelegations } from './master-delegation.mjs';
 
 export const BILLING_DDL = [
   'CREATE TABLE IF NOT EXISTS billing_plans(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE COLLATE NOCASE,price_cents INTEGER NOT NULL CHECK(price_cents>=0),active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL)',
@@ -194,8 +195,12 @@ export async function reconcileCompany(env, companyId, { now = Date.now() } = {}
   const overdue = open.some(i => today > addDays(i.due_date, billing.grace_days));
   const inTrial = billing.trial_ends_at && today <= billing.trial_ends_at;
   if (overdue && !inTrial && billing.plan_id && billing.auto_block && company.status === 'active') {
-    await env.DB.prepare("UPDATE companies SET status='suspended' WHERE id=? AND status='active'").bind(companyId).run();
-    await env.DB.prepare('UPDATE company_billing SET billing_blocked=1 WHERE company_id=?').bind(companyId).run();
+    await ensureDelegations(env);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE companies SET status='suspended' WHERE id=? AND status='active'").bind(companyId),
+      env.DB.prepare('DELETE FROM master_delegations WHERE company_id=?').bind(companyId),
+      env.DB.prepare('UPDATE company_billing SET billing_blocked=1 WHERE company_id=?').bind(companyId)
+    ]);
     return 'blocked';
   }
   if (billing.billing_blocked && (!overdue || !billing.auto_block)) {

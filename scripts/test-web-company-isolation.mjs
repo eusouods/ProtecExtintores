@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { equipmentLink } from '../site/equipment-registry.mjs';
+import { equipmentLink, parseEquipmentLabel } from '../site/equipment-registry.mjs';
 const source=fs.readFileSync(new URL('../site/config.js',import.meta.url),'utf8');
 const shared=new Map([['protecextintores_company','outra'],['protecextintores_session','sessao-antiga'],['protecextintores_db_v1','dados-antigos']]);
 const store={getItem:k=>shared.get(k)??null,setItem:(k,v)=>shared.set(k,String(v)),removeItem:k=>shared.delete(k)};
 function page(search){const window={};vm.runInNewContext(source,{window,location:{search},URLSearchParams,localStorage:store,sessionStorage:store,document:{getElementById:()=>null}});return window;}
 const a=page('?empresa=primeira'),b=page('?empresa=segunda'),principal=page('');
 assert.equal(principal.PROTEC_COMPANY,'protec');
+const explicit=page('?empresa=protec');
+assert.match(explicit.PROTEC_API_BASE_URL,/\/t\/protec$/,'slug explícito sempre é resolvido pelo servidor');
+assert.notEqual(explicit.protecStorageKey('protecextintores_session'),principal.protecStorageKey('protecextintores_session'));
 assert.equal(a.PROTEC_COMPANY,'primeira');assert.equal(b.PROTEC_COMPANY,'segunda');
 assert.match(a.PROTEC_API_BASE_URL,/\/t\/primeira$/);assert.match(b.PROTEC_API_BASE_URL,/\/t\/segunda$/);
 assert.notEqual(a.protecStorageKey('protecextintores_session'),b.protecStorageKey('protecextintores_session'));
@@ -23,6 +26,13 @@ assert.equal(store.getItem(a.protecStorageKey('protecextintores_db_v1')),'client
 assert.equal(store.getItem(b.protecStorageKey('protecextintores_db_v1')),'clientes-b');
 assert.equal(store.getItem('protecextintores_session'),'sessao-antiga');
 assert.equal(store.getItem('protecextintores_db_v1'),'dados-antigos');
+store.setItem(principal.protecStorageKey('canonical-slug'),'principal-custom');
+const rootReload=page('');
+const ownLabel=equipmentLink('12345678-abcd-1234','principal-custom');
+const foreignLabel=equipmentLink('12345678-abcd-1234','outra');
+assert.equal(rootReload.PROTEC_COMPANY,'principal-custom');
+assert.ok(parseEquipmentLabel(ownLabel,rootReload.PROTEC_COMPANY));
+assert.equal(parseEquipmentLabel(foreignLabel,rootReload.PROTEC_COMPANY),'');
 assert.equal(page('?empresa=primeira&empresa=segunda').PROTEC_API_BASE_URL,'');
 assert.equal(page('?empresa=../../etc').PROTEC_API_BASE_URL,'');
 const names=[];globalThis.window={};globalThis.indexedDB={open(name){names.push(name);const req={};queueMicrotask(()=>{req.result={transaction(){const tx={objectStore(){return {getAllKeys(){const r={};queueMicrotask(()=>{r.result=[];r.onsuccess();queueMicrotask(()=>tx.oncomplete())});return r}}}};return tx}};req.onsuccess()});return req}};

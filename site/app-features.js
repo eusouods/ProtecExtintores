@@ -94,6 +94,7 @@
       const data = await apiJson(response); if (!response.ok) throw Error(data.error || 'Usuário ou senha incorretos.');
       if(generation!==authGeneration)return;
       if(!data.token||!['admin','employee','seller'].includes(data.role))throw Error('A API retornou um acesso inválido.');
+      if(data.company && /^[a-z0-9][a-z0-9-]{0,40}$/.test(data.company.slug || '')) { window.PROTEC_COMPANY=data.company.slug; try { localStorage.setItem(window.protecStorageKey('canonical-slug'),data.company.slug); } catch {} }
       localStorage.setItem(tokenKey,data.token); localStorage.setItem(roleKey,data.role); localStorage.setItem(nameKey,data.username || username);
       sessionStorage.removeItem(tokenKey); sessionStorage.removeItem(roleKey);
       resetSessionRecovery();
