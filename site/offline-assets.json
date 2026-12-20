@@ -121,6 +121,10 @@
     "theme-system.js?v=protec-theme-motion-4",
     "offline-services.mjs?v=online-84",
     "operations-ui.mjs?v=protec-interface-82&rev=modal-surface-1",
-    "operations-ui.css?v=protec-interface-82&rev=modal-surface-1"
+    "operations-ui.css?v=protec-interface-82&rev=modal-surface-1",
+    "registration-material.css?v=sales-4",
+    "offline-services.mjs?v=online-85",
+    "operations-ui.mjs?v=protec-interface-82&rev=modal-surface-2",
+    "operations-ui.css?v=protec-interface-82&rev=modal-surface-2"
   ]
 }

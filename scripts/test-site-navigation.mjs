@@ -31,6 +31,20 @@ async function until(check, description) {
   assert.fail(description);
 }
 
+function contrastRatio(foreground, background) {
+  const luminance = color => {
+    const values = color.match(/[\d.]+/g)?.slice(0,3).map(Number);
+    assert.equal(values?.length, 3, `Cor inválida: ${color}`);
+    const [r,g,b] = values.map(value => {
+      const channel = value / 255;
+      return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+    });
+    return .2126*r + .7152*g + .0722*b;
+  };
+  const a=luminance(foreground),b=luminance(background);
+  return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+}
+
 try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -250,14 +264,50 @@ try {
   assert.ok(layout.width<=761&&Math.abs(layout.x+layout.width/2-layout.viewportWidth/2)<2, 'Cadastro deve ficar centralizado e com largura limitada no desktop');
   assert.ok(Math.abs(layout.y+layout.height/2-layout.viewportHeight/2)<2, 'Cadastro deve ficar centralizado verticalmente no desktop: '+JSON.stringify(layout));
   const originalTheme=await evaluate(()=>document.documentElement.dataset.theme || '');
+  // Siga o fluxo real e crie uma linha como a exibida na tela do usuário.
+  await evaluate(()=>{
+    const form=document.querySelector('.maintenance-registration-form');
+    form.elements.clientChoice.value='__self__';
+    form.elements.clientChoice.dispatchEvent(new Event('change',{bubbles:true}));
+    form.querySelector('.registration-step-nav button:nth-child(2)').click();
+    if(!form.querySelector('[data-equipment-row]')) form.querySelector('[data-add-row]').click();
+    const type=form.querySelector('[data-equipment-row] [data-type]');
+    if(type && !type.value){
+      type.value=[...type.options].find(option=>option.value)?.value||'';
+      type.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    const weight=form.querySelector('[data-equipment-row] [data-kg]');
+    if(weight && !weight.disabled && !weight.value){
+      weight.value=[...weight.options].find(option=>option.value)?.value||'';
+      weight.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+  });
+  assert.equal(await evaluate(()=>document.querySelector('.maintenance-registration-form').dataset.currentStep),'1','Deve avançar de Cliente para Equipamentos');
   for (const theme of ['light','dark']) {
-    await evaluate(theme=>{document.documentElement.dataset.theme=theme},theme);
+    await evaluate(theme=>{document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme},theme);
     await evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const themed=await registrationLayout();
     assert.ok(themed.surface===themed.body||themed.body==='rgba(0, 0, 0, 0)', `Superfícies inconsistentes no tema ${theme}`);
     assert.ok(themed.steps.every(color=>color==='rgba(0, 0, 0, 0)'), `A etapa não deve ter um bloco de fundo branco no tema ${theme}`);
+    const registrationColors=await evaluate(()=>{const modal=document.querySelector('.maintenance-registration-form');return {foreground:getComputedStyle(modal.querySelector('.modal-head h2')).color,background:getComputedStyle(modal).backgroundColor}});
+    assert.ok(contrastRatio(registrationColors.foreground,registrationColors.background)>=4.5,`Contraste do cadastro insuficiente em ${theme}: ${JSON.stringify(registrationColors)}`);
     for (const viewport of [{width:390,height:844,mobile:true},{width:1440,height:900,mobile:false}]) {
       await send('Emulation.setDeviceMetricsOverride',{...viewport,deviceScaleFactor:1});
+      for (let index=0;index<4;index++) {
+        await evaluate(index=>document.querySelectorAll('.registration-step-nav button')[index].click(),index);
+        const state=await evaluate(()=>{
+          const form=document.querySelector('.maintenance-registration-form');
+          const index=Number(form.dataset.currentStep);
+          const panel=form.querySelector(`.registration-step[data-step="${index}"]`);
+          const target=index===1?panel.querySelector('.team-equipment-section'):index===2?panel.querySelector('.registration-complementary'):panel;
+          const rect=target?.getBoundingClientRect();
+          return {step:index,visible:!!target?.getClientRects().length,color:target?getComputedStyle(target).backgroundColor:'ausente',left:rect?.left,right:rect?.right,width:innerWidth};
+        });
+        assert.equal(state.step,index,`Não avançou para a etapa ${index+1}`);
+        assert.ok(state.visible,`Conteúdo da etapa ${index+1} não está visível`);
+        assert.equal(state.color,'rgba(0, 0, 0, 0)',`Fundo inesperado na etapa ${index+1} em ${theme}/${viewport.width}`);
+        assert.ok(state.left>=-1&&state.right<=state.width+1,`Etapa ${index+1} transborda em ${viewport.width}px`);
+      }
       const details=await evaluate(()=>{
         const form=document.querySelector('.maintenance-registration-form');
         const plain=['.team-equipment-section','.registration-complementary','.registration-line','.registration-sale-line'];
@@ -271,13 +321,17 @@ try {
       assert.ok(details.cards.every(item=>item.radius>0),`Cartões destacados devem manter cantos arredondados: ${JSON.stringify(details.cards)}`);
     }
   }
-  await evaluate(theme=>{document.documentElement.dataset.theme=theme},originalTheme);
+  await evaluate(theme=>{document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme},originalTheme);
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await evaluate(() => closeModal());
   await evaluate(() => window.openServiceDetails('s1'));
   await until(() => show('.ops-order-detail'), 'Detalhes da ordem não abriram');
   for (const theme of ['light','dark']) {
-    await evaluate(theme=>{document.documentElement.dataset.theme=theme},theme);
+    await evaluate(theme=>{document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme},theme);
+    await evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    await delay(400); // Aguarda a transição de tema antes de medir a cor final.
+    const orderColors=await evaluate(()=>{const modal=document.querySelector('.ops-detail-modal');return {foreground:getComputedStyle(modal.querySelector('.modal-head h2')).color,background:getComputedStyle(modal).backgroundColor}});
+    assert.ok(contrastRatio(orderColors.foreground,orderColors.background)>=4.5,`Contraste da ordem insuficiente em ${theme}: ${JSON.stringify(orderColors)}`);
     for (const viewport of [{width:390,height:844,mobile:true},{width:1440,height:900,mobile:false}]) {
       await send('Emulation.setDeviceMetricsOverride',{...viewport,deviceScaleFactor:1});
       for (const pane of ['summary','equipment','finance','history']) {
@@ -293,7 +347,7 @@ try {
       }
     }
   }
-  await evaluate(theme=>{document.documentElement.dataset.theme=theme;closeModal()},originalTheme);
+  await evaluate(theme=>{document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;closeModal()},originalTheme);
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await evaluate(() => go('settings'));
   await until(() => show('[data-settings-hub]'), 'Áreas de configuração não apareceram');
@@ -310,14 +364,14 @@ try {
   for (const viewport of [{width:320,height:640,mobile:true},{width:1440,height:900,mobile:false}]) {
     await send('Emulation.setDeviceMetricsOverride',{...viewport,deviceScaleFactor:1});
     for (const theme of ['light','dark']) {
-      await evaluate(theme=>{document.documentElement.dataset.theme=theme},theme);
+      await evaluate(theme=>{document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme},theme);
       await evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       const bounds=await evaluate(()=>[...document.querySelectorAll('[data-settings-open]')].map(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width}}));
       assert.ok(bounds.every(rect=>rect.width>0&&rect.left>=-1&&rect.right<=viewport.width+1), `Botões de configurações fora da tela (${viewport.width}, ${theme}): ${JSON.stringify(bounds)}`);
       assert.equal(await evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`Configurações excedem a largura (${viewport.width}, ${theme})`);
     }
   }
-  await evaluate(theme=>{document.documentElement.dataset.theme=theme},originalTheme);
+  await evaluate(theme=>{document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme},originalTheme);
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await click('[data-settings-open="fiscal"]');
   await until(() => show('[data-fiscal-wizard]'), 'Preparação fiscal não apareceu nas configurações');
@@ -348,11 +402,11 @@ try {
   await click('#pixProviderForm .pix-wizard-actions button:nth-child(2)');
   assert.equal(await evaluate(()=>document.querySelector('#pixProviderForm').elements.clientId.value),'teste-local','O identificador deve continuar preenchido');
   for (const theme of ['light','dark']) {
-    await evaluate(theme=>{document.documentElement.dataset.theme=theme},theme);
+    await evaluate(theme=>{document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme},theme);
     await evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     assert.equal(await evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`O passo do Pix deve caber no celular (${theme})`);
   }
-  await evaluate(theme=>{document.documentElement.dataset.theme=theme},originalTheme);
+  await evaluate(theme=>{document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme},originalTheme);
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   const reduced = await evaluate(async () => {
     go('services');

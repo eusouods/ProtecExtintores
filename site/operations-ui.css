@@ -263,6 +263,62 @@ html:root body #employeePortal #opsBillingWallet button{align-self:flex-start}
 html:root body #employeePortal [data-offline-workbench]>.offline-tabs:first-child{gap:4px;padding:4px}
 html:root body #employeePortal [data-employee-scope]{font-size:11px;padding:10px 6px;min-width:0;line-height:1.4}
 }
+/* Detalhes da ordem: superfícies tonais e navegação Material 3. */
+@layer protecNeutral {
+  html:root body #modalRoot .ops-detail-modal {
+    background: color-mix(in srgb, var(--ui-bg) 94%, var(--ui-action) 6%) !important;
+    border: 1px solid var(--ui-border) !important;
+    border-radius: 26px !important;
+    box-shadow: 0 24px 70px rgb(12 30 60 / 24%) !important;
+    overflow: hidden;
+  }
+  html:root body #modalRoot .ops-detail-modal :is(.modal-head,.modal-body,.modal-actions) {
+    background: transparent !important;
+    border-color: var(--ui-border) !important;
+  }
+  html:root body #modalRoot .ops-detail-modal .modal-head { padding: 20px 24px !important; }
+  html:root body #modalRoot .ops-detail-modal .modal-body { padding: 24px !important; }
+  html:root body #modalRoot .ops-detail-modal .modal-actions { padding: 16px 24px !important; }
+  html:root body #modalRoot .ops-detail-modal .ops-detail-hero { gap: 16px; margin-bottom: 22px; }
+  html:root body #modalRoot .ops-detail-modal .ops-detail-hero h2 { font-size: clamp(21px, 2.2vw, 27px); letter-spacing: -.025em; }
+  html:root body #modalRoot .ops-detail-modal .ops-code { color: var(--ui-accent); letter-spacing: .07em; }
+  html:root body #modalRoot .ops-detail-modal .ops-badge { border-radius: 999px; padding: 7px 12px; background: var(--ui-raised) !important; }
+  html:root body #modalRoot .ops-detail-modal .ops-detail-tabs { gap: 8px; padding: 0 0 16px; margin-bottom: 20px; }
+  html:root body #modalRoot .ops-detail-modal .ops-detail-tabs button {
+    border-radius: 999px !important;
+    background: transparent !important;
+    border: 1px solid var(--ui-border) !important;
+    color: var(--ui-text) !important;
+    padding: 10px 17px;
+    transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
+  }
+  html:root body #modalRoot .ops-detail-modal .ops-detail-tabs button:hover { background: var(--ui-hover) !important; }
+  html:root body #modalRoot .ops-detail-modal .ops-detail-tabs button[aria-pressed=true] {
+    background: var(--ui-selected) !important;
+    border-color: var(--ui-accent) !important;
+    color: var(--ui-text) !important;
+    box-shadow: none !important;
+  }
+  html:root body #modalRoot .ops-detail-modal :is(.order-group,.ops-equipment,.ops-evidence,.ops-summary-grid) {
+    background: color-mix(in srgb, var(--ui-raised) 80%, var(--ui-bg) 20%) !important;
+    border: 1px solid var(--ui-border) !important;
+    border-radius: 18px !important;
+    box-shadow: none !important;
+  }
+  html:root body #modalRoot .ops-detail-modal .order-group > h3 { background: transparent !important; }
+  html:root body #modalRoot .ops-detail-modal .ops-summary-grid { gap: 18px; padding: 20px; }
+  html:root body #modalRoot .ops-detail-modal .ops-progress li { border-bottom-width: 2px; }
+  html:root body #modalRoot .ops-detail-modal .ops-progress li > span { width: 30px; height: 30px; }
+  @media(max-width:650px) {
+    html:root body #modalRoot .ops-detail-modal { border-radius: 22px 22px 0 0 !important; }
+    html:root body #modalRoot .ops-detail-modal :is(.modal-head,.modal-body,.modal-actions) { padding-left: 16px !important; padding-right: 16px !important; }
+    html:root body #modalRoot .ops-detail-modal .ops-summary-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; padding: 16px; }
+    html:root body #modalRoot .ops-detail-modal .ops-progress li { border-bottom: 0; }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    html:root body #modalRoot .ops-detail-modal .ops-detail-tabs button { transition: none !important; }
+  }
+}
 }
 
 @layer protecNeutral {

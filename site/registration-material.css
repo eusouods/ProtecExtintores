@@ -79,6 +79,46 @@ html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance
 /* A regra global do tema colore seções do modal; as etapas são contêineres,
    e devem acompanhar o fundo do diálogo nos dois temas. */
 @layer protecNeutral {
+  /* Superfícies tonais para dar unidade ao diálogo sem caixas brancas. */
+  html:root body #modalRoot .modal-back > .maintenance-registration-form {
+    background: var(--ui-bg) !important;
+    border: 1px solid var(--ui-border) !important;
+    box-shadow: 0 22px 55px rgb(15 30 55 / 22%) !important;
+  }
+  html:root body #modalRoot .maintenance-registration-form :is(.modal-head,.modal-body,.modal-actions) {
+    background: transparent !important;
+    color: var(--ui-text) !important;
+    border-color: var(--ui-border) !important;
+  }
+  html:root body #modalRoot .maintenance-registration-form .modal-head {
+    padding: 22px clamp(18px, 3vw, 28px) !important;
+  }
+  html:root body #modalRoot .maintenance-registration-form .modal-head h2 {
+    font-size: clamp(1.1rem, 2vw, 1.3rem) !important;
+    letter-spacing: -.02em;
+  }
+  html:root body #modalRoot .maintenance-registration-form .registration-step-nav {
+    gap: 6px !important;
+    border-color: var(--ui-border) !important;
+  }
+  html:root body #modalRoot .maintenance-registration-form .registration-step-nav button {
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+  html:root body #modalRoot .maintenance-registration-form .registration-step-nav button[aria-current="step"] {
+    background: var(--ui-selected, var(--ui-raised)) !important;
+    color: var(--ui-text) !important;
+    border-radius: 18px !important;
+  }
+  html:root body #modalRoot .maintenance-registration-form :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea) {
+    background: var(--ui-raised) !important;
+    color: var(--ui-text) !important;
+    border-color: var(--ui-control) !important;
+    border-radius: 12px !important;
+  }
+  html:root body #modalRoot .maintenance-registration-form :is(input,select,textarea,button):focus-visible {
+    outline: 2px solid var(--ui-focus, var(--ui-action)) !important;
+    outline-offset: 2px;
+  }
   html:root body #modalRoot .maintenance-registration-form section.registration-step {
     background: transparent !important;
     box-shadow: none !important;
@@ -102,6 +142,11 @@ html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance
   ) {
     background: var(--ui-raised) !important;
     border-color: var(--ui-border) !important;
-    border-radius: 16px !important;
+    border-radius: 20px !important;
+    box-shadow: none !important;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:root body #modalRoot .maintenance-registration-form .registration-step-nav button { transition: none !important; }
 }

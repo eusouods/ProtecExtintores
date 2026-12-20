@@ -1,7 +1,7 @@
 import {paintingField,powderFields,powderPayload} from './workshop-ui.mjs?v=protec-interface-82';
 import {equipmentGroups,powderCapacity} from './workshop-rules.mjs?v=protec-interface-82';
 import './service-management.mjs?v=protec-interface-82';
-import {openOrderDetail,enhanceRegistrationSteps} from './operations-ui.mjs?v=protec-interface-82&rev=modal-surface-1';
+import {openOrderDetail,enhanceRegistrationSteps} from './operations-ui.mjs?v=protec-interface-82&rev=modal-surface-2';
 import {vault,nativeCall} from './offline-vault.mjs?v=protec-interface-82';
 import {applyOperation,replayLocal,isPaused,adminChanges,applyAdminChanges,stageFlow} from './offline-rules.mjs?v=protec-interface-82';
 import {PART_NAMES,completed,cancelled,applyAdminOperation,finalizeAdminOrder,updateAdminOrder,preserveAndCapture,registrationCatalog,registrationQuote,normalizeRegistration,SALE_CONDITIONS,complementDefinitions,validateComplementSettings,registrationContacts,registrationCapacityAllowed,localDay,employeeCreatedService,employeeServiceView} from './service-rules.mjs?v=protec-interface-82';
