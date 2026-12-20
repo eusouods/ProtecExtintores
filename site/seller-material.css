@@ -1,0 +1,177 @@
+/* Área comercial: acompanha as superfícies e os raios do aplicativo nativo. */
+html:root body #employeePortal[data-team-mobile-role="seller"] {
+  --seller-surface: #ffffff;
+  --seller-container: #edf2fa;
+  --seller-line: #d7e0ef;
+  --seller-text: #182137;
+  --seller-muted: #536079;
+  --seller-accent: #1655c7;
+  --seller-accent-soft: #d8e6fc;
+  --seller-on-accent: #ffffff;
+}
+html:root[data-theme="dark"] body #employeePortal[data-team-mobile-role="seller"] {
+  --seller-surface: #1a1c20;
+  --seller-container: #24272d;
+  --seller-line: #404752;
+  --seller-text: #eff3fc;
+  --seller-muted: #b9c2d1;
+  --seller-accent: #a4c7ff;
+  --seller-accent-soft: #2d4468;
+  --seller-on-accent: #102541;
+}
+
+html:root body #employeePortal[data-team-mobile-role="seller"] .seller-dashboard {
+  box-sizing: border-box;
+  width: min(100%, 1180px);
+  margin-inline: auto;
+  padding: clamp(20px, 3vw, 36px);
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] :is(.workspace-heading,.ops-team-summary,.ops-wallet-summary,.seller-dashboard > .panel) {
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--seller-line) !important;
+  border-radius: 20px !important;
+  background: var(--seller-surface) !important;
+  color: var(--seller-text) !important;
+  box-shadow: 0 5px 22px rgb(20 43 80 / .06) !important;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] .workspace-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: clamp(20px, 3vw, 30px);
+  margin: 0 0 18px;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] .workspace-heading > div:first-child { min-width: 0; }
+html:root body #employeePortal[data-team-mobile-role="seller"] .workspace-heading h1 {
+  color: var(--seller-text) !important;
+  font-size: clamp(23px, 2.3vw, 30px);
+  line-height: 1.18;
+  letter-spacing: -.03em;
+  margin: 6px 0 8px;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] :is(.workspace-heading p,.seller-status-head p,.ops-note,.seller-service-status > p) {
+  color: var(--seller-muted) !important;
+  line-height: 1.55;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] .ops-eyebrow {
+  color: var(--seller-accent) !important;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] .ops-team-register { margin: 0; }
+html:root body #employeePortal[data-team-mobile-role="seller"] :is(.ops-team-summary,.ops-wallet-summary,.seller-dashboard > .panel) {
+  padding: clamp(18px, 2.5vw, 26px) !important;
+  margin: 0 0 18px;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] :is(.ops-metrics,.workspace-metrics) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 12px;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] :is(.ops-metrics > *, .workspace-metrics > *) {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--seller-line) !important;
+  border-radius: 16px !important;
+  background: var(--seller-container) !important;
+  box-shadow: none !important;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] .seller-service-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid var(--seller-line) !important;
+  border-radius: 16px !important;
+  background: var(--seller-container) !important;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] .seller-service-tabs button {
+  min-width: min(180px, 100%);
+  min-height: 44px;
+  border-radius: 12px !important;
+  color: var(--seller-muted) !important;
+  transition: background-color .2s ease, color .2s ease, box-shadow .2s ease;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] .seller-service-tabs button.active {
+  color: var(--seller-text) !important;
+  background: var(--seller-surface) !important;
+  border-color: var(--seller-line) !important;
+  box-shadow: 0 2px 8px rgb(20 43 80 / .09) !important;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] .seller-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr);
+  align-items: end;
+  gap: 12px;
+  margin: 18px 0;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] .seller-filter-bar label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: var(--seller-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] .seller-filter-bar :is(input,select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--seller-line);
+  border-radius: 10px;
+  background: var(--seller-surface);
+  color: var(--seller-text);
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] .seller-filter-bar p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--seller-muted);
+  font-size: 12px;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] .seller-service-status {
+  min-width: 0;
+  padding: 20px !important;
+  margin: 12px 0 0;
+  border: 1px solid var(--seller-line) !important;
+  border-radius: 16px !important;
+  background: var(--seller-surface) !important;
+  box-shadow: none !important;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] .seller-service-status header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] .seller-service-status header > div { display: grid; gap: 4px; min-width: 0; }
+html:root body #employeePortal[data-team-mobile-role="seller"] .seller-service-status header strong { color: var(--seller-text); overflow-wrap: anywhere; }
+html:root body #employeePortal[data-team-mobile-role="seller"] .seller-service-status header small { color: var(--seller-muted); overflow-wrap: anywhere; }
+html:root body #employeePortal[data-team-mobile-role="seller"] .seller-service-status .ops-badge {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--seller-accent-soft) !important;
+  color: var(--seller-text) !important;
+}
+html:root body #employeePortal[data-team-mobile-role="seller"] :is(button,a,input,select):focus-visible {
+  outline: 3px solid var(--seller-accent) !important;
+  outline-offset: 2px;
+}
+@media (max-width: 650px) {
+  html:root body #employeePortal[data-team-mobile-role="seller"] .seller-dashboard { padding: 16px 12px 24px !important; }
+  html:root body #employeePortal[data-team-mobile-role="seller"] .workspace-heading { gap: 14px; padding: 20px !important; }
+  html:root body #employeePortal[data-team-mobile-role="seller"] .workspace-heading .ops-team-register,
+  html:root body #employeePortal[data-team-mobile-role="seller"] .workspace-heading .ops-team-register button { width: 100%; }
+  html:root body #employeePortal[data-team-mobile-role="seller"] .seller-filter-bar { grid-template-columns: minmax(0, 1fr); }
+  html:root body #employeePortal[data-team-mobile-role="seller"] .seller-service-tabs button { min-width: 0; flex: 1 1 120px; }
+  html:root body #employeePortal[data-team-mobile-role="seller"] .seller-service-status { padding: 16px !important; }
+  html:root body #employeePortal[data-team-mobile-role="seller"] .seller-service-status > .btn { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root body #employeePortal[data-team-mobile-role="seller"] .seller-service-tabs button { transition: none; }
+}

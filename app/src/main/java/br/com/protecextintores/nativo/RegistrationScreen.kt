@@ -22,10 +22,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -71,8 +73,10 @@ private data class RowToEdit(val group: String, val index: Int, val value: JSONO
 
 @Composable
 internal fun RegistrationScreen(vm: AppVm) {
-    Box(Modifier.fillMaxSize()) {
-        RegistrationContent(vm)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxHeight().widthIn(max = 760.dp).fillMaxWidth()) {
+            RegistrationContent(vm)
+        }
         BusyOverlay(vm.busy, vm.busyText)
     }
 }

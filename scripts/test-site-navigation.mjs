@@ -226,6 +226,37 @@ try {
   await evaluate(() => { localStorage.setItem('protecextintores_session', 'test-admin'); db.__registrationProtocol = 8; });
   await click('#opsNewService');
   await until(() => show('.maintenance-registration-form [aria-current=step]'), 'Registrar serviço não abriu');
+  const registrationLayout = () => evaluate(() => {
+    const modal=document.querySelector('.maintenance-registration-form'),nav=modal.querySelector('.registration-step-nav');
+    const rect=modal.getBoundingClientRect(), buttons=[...nav.querySelectorAll('button')].map(button=>button.getBoundingClientRect());
+    return { x:rect.x,y:rect.y,width:rect.width,height:rect.height,viewportWidth:innerWidth,viewportHeight:innerHeight,
+      columns:getComputedStyle(nav).gridTemplateColumns.split(' ').length, buttons:buttons.length,
+      inside:buttons.every(button=>button.left>=rect.left-1&&button.right<=rect.right+1),
+      surface:getComputedStyle(modal).backgroundColor,body:getComputedStyle(modal.querySelector('.modal-body')).backgroundColor };
+  });
+  await until(()=>evaluate(()=>Boolean(document.querySelector('link[href*="registration-material.css"]')?.sheet)), 'Estilos do cadastro não carregaram');
+  await until(()=>evaluate(()=>document.querySelector('.maintenance-registration-form').getAnimations().every(animation=>animation.playState!=='running')), 'Animação do cadastro não terminou');
+  await until(async()=> (await registrationLayout()).columns===4, 'Estilos das etapas não carregaram');
+  let layout=await registrationLayout();
+  assert.equal(layout.buttons,4);assert.equal(layout.inside,true);
+  assert.ok(Math.abs(layout.x+layout.width/2-layout.viewportWidth/2)<2, 'Cadastro deve ficar centralizado no celular');
+  assert.ok(Math.abs(layout.y+layout.height/2-layout.viewportHeight/2)<2, 'Cadastro deve ficar centralizado verticalmente no celular: '+JSON.stringify(layout));
+  assert.ok(layout.surface===layout.body||layout.body==='rgba(0, 0, 0, 0)', 'Superfícies do cadastro devem ser consistentes: '+JSON.stringify(layout));
+  await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+  await evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await until(()=>evaluate(()=>document.querySelector('.maintenance-registration-form').getAnimations().every(animation=>animation.playState!=='running')), 'Animação do cadastro no desktop não terminou');
+  layout=await registrationLayout();
+  assert.ok(layout.width<=761&&Math.abs(layout.x+layout.width/2-layout.viewportWidth/2)<2, 'Cadastro deve ficar centralizado e com largura limitada no desktop');
+  assert.ok(Math.abs(layout.y+layout.height/2-layout.viewportHeight/2)<2, 'Cadastro deve ficar centralizado verticalmente no desktop: '+JSON.stringify(layout));
+  const originalTheme=await evaluate(()=>document.documentElement.dataset.theme || '');
+  for (const theme of ['light','dark']) {
+    await evaluate(theme=>{document.documentElement.dataset.theme=theme},theme);
+    await evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const themed=await registrationLayout();
+    assert.ok(themed.surface===themed.body||themed.body==='rgba(0, 0, 0, 0)', `Superfícies inconsistentes no tema ${theme}`);
+  }
+  await evaluate(theme=>{document.documentElement.dataset.theme=theme},originalTheme);
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await evaluate(() => closeModal());
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   const reduced = await evaluate(async () => {
@@ -249,6 +280,11 @@ try {
     }, role);
     const selector = `.team-mobile-bar[data-role=${role}] [data-destination=orders]`;
     await until(() => show(selector), 'Menu da equipe não abriu');
+    if (role==='seller') {
+      await until(()=>evaluate(()=>Boolean(document.querySelector('link[href*="seller-material.css"]')?.sheet)), 'Estilos de vendas não carregaram');
+      const visible=await evaluate(()=>{const main=document.querySelector('#employeePortal[data-team-mobile-role="seller"] .seller-dashboard');const r=main.getBoundingClientRect();return r.width>0&&r.left>=-1&&r.right<=innerWidth+1});
+      assert.equal(visible,true,'Painel de vendas deve caber na tela móvel');
+    }
     assert.equal(await evaluate(sel => {
       document.querySelector(sel).click();
       const main = document.querySelector('#employeePortal .employee-main');

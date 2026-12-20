@@ -1,0 +1,77 @@
+/* Registro compartilhado: superfícies e etapas alinhadas ao aplicativo nativo. */
+html:root:not(#registration-a):not(#registration-b) body #modalRoot .modal-back:has(> .maintenance-registration-form) {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)) !important;
+}
+html:root:not(#registration-a):not(#registration-b) body #modalRoot .modal-back > .maintenance-registration-form {
+  width: min(100%, 760px) !important;
+  max-width: 760px !important;
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))) !important;
+  margin: auto !important;
+  border-radius: 24px !important;
+  background: var(--ui-panel) !important;
+  color: var(--ui-text) !important;
+}
+html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance-registration-form :is(.modal-head,.modal-body,.modal-actions) {
+  background: var(--ui-panel) !important;
+  color: var(--ui-text) !important;
+  border-color: var(--ui-border) !important;
+}
+html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance-registration-form .modal-body {
+  padding: 18px clamp(16px, 3vw, 28px) 24px !important;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance-registration-form .registration-step-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+  margin: 0 auto 22px !important;
+  padding: 0 0 14px !important;
+  border-bottom: 1px solid var(--ui-border);
+}
+html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance-registration-form .registration-step-nav button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  min-width: 0 !important;
+  min-height: 64px;
+  border-radius: 12px !important;
+  font-size: 12px !important;
+  line-height: 1.3 !important;
+  text-align: center;
+  white-space: normal !important;
+}
+html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance-registration-form .registration-step-nav button[aria-current="step"] {
+  background: var(--ui-raised) !important;
+  color: var(--ui-text) !important;
+}
+html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance-registration-form .registration-step {
+  width: min(100%, 680px);
+  margin-inline: auto;
+  gap: 16px;
+  background: transparent !important;
+}
+html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance-registration-form .registration-step[hidden] { display: none !important; }
+html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance-registration-form .registration-step :is(.team-contact-grid,.registration-customer-fields) {
+  background: transparent !important;
+  margin: 0;
+}
+html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance-registration-form .registration-step :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {
+  box-sizing: border-box;
+  min-height: 48px;
+  border-radius: 10px !important;
+}
+html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance-registration-form .registration-service-card .registration-choice b { font-size: 14px !important; }
+html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance-registration-form .registration-service-card .registration-choice small { font-size: 12px !important; line-height: 1.5; }
+html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance-registration-form .modal-actions { gap: 10px; }
+html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance-registration-form .modal-actions > button { min-height: 48px !important; }
+@media (max-width: 600px) {
+  html:root:not(#registration-a):not(#registration-b) body #modalRoot .modal-back > .maintenance-registration-form { border-radius: 20px !important; }
+  html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance-registration-form .registration-step-nav button { min-height: 60px; font-size: 11px !important; padding: 6px 2px !important; }
+  html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance-registration-form .modal-actions > button { flex: 1 1 0; min-width: 0 !important; }
+}

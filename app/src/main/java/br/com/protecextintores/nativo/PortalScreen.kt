@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
@@ -182,15 +183,19 @@ fun PortalScreen(vm: AppVm) {
                     sellerToOpen = sellerAccessId, consumeSeller = { sellerAccessId = null })
             }
         } else {
-            when (active) {
-                0 -> SellerOverview({ page = it }, refreshKey, vm::startRegistration)
-                1 -> TeamDataPage("/api/seller/services", "Ordens de serviço", "services", refreshKey,
-                    register = vm::startRegistration, openRecord = { sellerOrder = it })
-                2 -> TeamDataPage("/api/seller/next-maintenance", "Próximas manutenções", "services", refreshKey)
-                3 -> TeamWallet(refreshKey)
-                4 -> RecordsPage("Catálogo", root.optJSONArray("products").objects())
-                5 -> RecordsPage("Meus pedidos", root.optJSONArray("orders").objects())
-                6 -> AccountProfile(vm)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.fillMaxHeight().widthIn(max = 920.dp).fillMaxWidth()) {
+                    when (active) {
+                        0 -> SellerOverview({ page = it }, refreshKey, vm::startRegistration)
+                        1 -> TeamDataPage("/api/seller/services", "Ordens de serviço", "services", refreshKey,
+                            register = vm::startRegistration, openRecord = { sellerOrder = it })
+                        2 -> TeamDataPage("/api/seller/next-maintenance", "Próximas manutenções", "services", refreshKey)
+                        3 -> TeamWallet(refreshKey)
+                        4 -> RecordsPage("Catálogo", root.optJSONArray("products").objects())
+                        5 -> RecordsPage("Meus pedidos", root.optJSONArray("orders").objects())
+                        6 -> AccountProfile(vm)
+                    }
+                }
             }
         }
     }
