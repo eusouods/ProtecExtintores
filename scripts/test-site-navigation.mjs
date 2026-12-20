@@ -286,6 +286,7 @@ try {
   for (const theme of ['light','dark']) {
     await evaluate(theme=>{document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme},theme);
     await evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    await delay(400); // Aguarda a transição de tema antes de medir a cor final.
     const themed=await registrationLayout();
     assert.ok(themed.surface===themed.body||themed.body==='rgba(0, 0, 0, 0)', `Superfícies inconsistentes no tema ${theme}`);
     assert.ok(themed.steps.every(color=>color==='rgba(0, 0, 0, 0)'), `A etapa não deve ter um bloco de fundo branco no tema ${theme}`);
