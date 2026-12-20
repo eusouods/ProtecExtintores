@@ -1,0 +1,16 @@
+{
+  "name": "protec-interface-motion",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "animejs": "5.1.0",
+    "esbuild": "0.28.2",
+    "gifenc": "1.0.3",
+    "motion": "15.0.3",
+    "ola": "1.2.2",
+    "pngjs": "7.0.0"
+  }
+}

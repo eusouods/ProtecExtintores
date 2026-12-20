@@ -1,22 +1,15 @@
 /* Área comercial: acompanha as superfícies e os raios do aplicativo nativo. */
 html:root body #employeePortal[data-team-mobile-role="seller"] {
-  --seller-surface: #ffffff;
-  --seller-container: #edf2fa;
-  --seller-line: #d7e0ef;
-  --seller-text: #182137;
-  --seller-muted: #536079;
-  --seller-accent: #1655c7;
-  --seller-accent-soft: #d8e6fc;
+  --seller-surface: var(--ui-panel);
+  --seller-container: var(--ui-raised);
+  --seller-line: var(--ui-border);
+  --seller-text: var(--ui-text);
+  --seller-muted: var(--ui-muted);
+  --seller-accent: var(--ui-accent);
+  --seller-accent-soft: var(--ui-selected);
   --seller-on-accent: #ffffff;
 }
 html:root[data-theme="dark"] body #employeePortal[data-team-mobile-role="seller"] {
-  --seller-surface: #1a1c20;
-  --seller-container: #24272d;
-  --seller-line: #404752;
-  --seller-text: #eff3fc;
-  --seller-muted: #b9c2d1;
-  --seller-accent: #a4c7ff;
-  --seller-accent-soft: #2d4468;
   --seller-on-accent: #102541;
 }
 

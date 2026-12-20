@@ -11,6 +11,10 @@ const css=readFileSync(resolve(dir,'gestor.css'),'utf8');
 const script=readFileSync(resolve(dir,'gestor.js'),'utf8');
 assert.match(html,/Content-Security-Policy/);
 assert.match(html,/script-src 'self'/);
+const motion = readFileSync(resolve(dir,'../interface-motion.js'));
+const checksum = createHash('sha256').update(motion).digest();
+assert.ok(html.includes('../interface-motion.js?v='+checksum.toString('hex').slice(0,16)));
+assert.ok(html.includes('integrity="sha256-'+checksum.toString('base64')+'"'));
 for(const [name,content] of [['gestor.css',css],['gestor.js',script]]){
  const hash=createHash('sha256').update(content).digest();
  assert.ok(html.includes(name+'?v='+hash.toString('hex').slice(0,16)));

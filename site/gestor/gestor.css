@@ -46,3 +46,156 @@ html[data-theme-animation=on].theme-reveal-expanding::view-transition-old(root),
 html[data-theme-animation=on].theme-reveal-expanding::view-transition-new(root){animation:theme-reveal-expand 560ms cubic-bezier(.2,0,0,1) both}
 html[data-theme-animation=on].theme-reveal-contracting::view-transition-old(root){animation:theme-reveal-contract 560ms cubic-bezier(.2,0,0,1) both;z-index:1}
 }
+/* A mesma hierarquia de superfícies do painel da equipe. */
+:root {
+  --bg:#f2f6fc; --card:#fbfcff; --field:#eef3fb; --line:#d3deee;
+  --text:#172641; --muted:#4d6079; --gold:#1858ca; --soft:#dce9ff;
+  --field-line:#8496b0; --shadow:0 3px 12px rgb(24 53 102 / 4%);
+}
+:root[data-theme=dark] {
+  --bg:#0f172a; --card:#182438; --field:#24334a; --line:#354661;
+  --text:#eaf0ff; --muted:#b8c8e0; --gold:#a8c9ff; --soft:#30496f;
+  --on-primary:#062b61; --field-line:#7187a7; --shadow:0 4px 14px rgb(0 8 24 / 12%);
+}
+body, input, select { font-family:Inter, "Segoe UI", system-ui, sans-serif }
+body { overflow-wrap:anywhere }
+main { padding-bottom:max(54px, env(safe-area-inset-bottom)) }
+header > div, .top > div, .login-head > div { min-width:0 }
+.eyebrow { font-size:.7rem; letter-spacing:.14em }
+.bar h2 { font-size:1.34rem; letter-spacing:-.025em }
+svg {
+  width:20px; height:20px; stroke:currentColor; stroke-width:1.85; fill:none;
+  stroke-linecap:round; stroke-linejoin:round; flex:none; pointer-events:none;
+}
+button, .btn { touch-action:manipulation }
+button:has(>svg), .login-head .theme-button {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+}
+input:not([type=checkbox]), select { border-color:var(--field-line); min-width:0; max-width:100% }
+input::placeholder { opacity:1; color:var(--muted) }
+input:not([type=checkbox]):focus-visible, select:focus-visible {
+  outline:2px solid var(--gold); outline-offset:-2px; background-color:var(--card);
+}
+.primary:hover:not(:disabled), a.btn:hover { box-shadow:0 4px 12px rgb(25 68 148 / 16%) }
+button:disabled { cursor:progress }
+.login button[type=submit]:disabled::before, dialog button[type=submit]:disabled::before {
+  content:""; display:inline-block; width:12px; height:12px; margin-right:10px; vertical-align:-2px;
+  border:2px solid currentColor; border-right-color:transparent; border-radius:50%;
+}
+
+/* Acesso e diálogos */
+main:has(> .login) { min-height:100svh; display:grid; place-items:center; padding-block:24px }
+form.login {
+  position:relative; --space:clamp(22px,4vw,38px); padding:var(--space);
+  width:min(100%,460px); max-width:100%; margin:0; box-shadow:0 12px 42px rgb(18 48 98 / 9%);
+}
+.login-head .theme-button { position:absolute; top:var(--space); right:var(--space) }
+.manager-mark {
+  display:grid; place-items:center; margin-bottom:22px; width:54px; height:54px;
+  background:var(--soft); color:var(--gold); border-radius:18px;
+}
+.manager-mark svg { width:29px; height:29px }
+.login h1 { font-size:clamp(1.55rem,4vw,1.95rem) }
+.login .muted { margin:10px 0 26px }
+.login .row { margin-top:24px }
+.login button[type=submit] { min-height:48px }
+.error:empty { min-height:0; margin:0 }
+.error:not(:empty) { padding:10px 14px; border-radius:14px; background:var(--bad-bg); font-size:.9rem }
+dialog { overscroll-behavior:contain; scrollbar-color:var(--field-line) transparent }
+dialog::backdrop { background:rgb(9 22 44 / 55%) }
+dialog h2 { font-size:1.3rem; letter-spacing:-.025em }
+dialog .row { margin-top:24px }
+dialog .inv { font-variant-numeric:tabular-nums }
+dialog .check { font-weight:500 }
+.toast { bottom:max(20px,env(safe-area-inset-bottom)); width:max-content; text-align:center }
+
+/* Resumo e atalhos financeiros */
+.stat { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px }
+.stat svg { color:var(--gold); grid-area:1/2; width:23px; height:23px }
+.stat span { grid-column:1/-1; margin:0; font-size:.875rem; font-weight:550 }
+.cards:not(.money) .stat:first-child { background:var(--soft); border-color:transparent; box-shadow:none }
+.cards:not(.money) .stat:first-child b { color:var(--gold) }
+.cards.money { background:var(--card); border:1px solid var(--line); border-radius:22px; gap:0; padding:18px 0 }
+.money .stat {
+  min-height:0; padding:0 20px; border:0; background:transparent; grid-template-columns:minmax(0,1fr);
+  border-radius:0; box-shadow:none;
+}
+.money .stat + .stat { border-left:1px solid var(--line) }
+.forecast { font-size:.875rem; font-variant-numeric:tabular-nums; margin:0 0 14px }
+.tools { margin-bottom:28px }
+.tools button, .actions a.btn { background:var(--soft); color:var(--gold); border-color:transparent }
+.tools button:hover:not(:disabled) { border-color:var(--gold) }
+
+/* Pesquisa, estados e ações por empresa */
+.bar { margin-top:0; padding-top:22px; border-top:1px solid var(--line) }
+.company-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(200px,26%); gap:12px }
+.company-search { position:relative; min-width:0 }
+.company-search svg { position:absolute; top:50%; transform:translateY(-50%); left:16px; color:var(--muted) }
+.company-filters :is(input,select) { background-color:var(--card); border-radius:16px; height:50px }
+.company-search input { padding-left:46px }
+.company-results { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:48px }
+.result-count { font-size:.86rem; font-weight:550; margin:0 }
+.company-results button { border-color:transparent; color:var(--gold); background:transparent; padding:8px 12px }
+.company .top { align-items:center }
+.company .top .muted { margin-top:3px }
+.badge, .pill { white-space:normal; max-width:100% }
+.badge { flex-shrink:0 }
+.meta { row-gap:8px; font-variant-numeric:tabular-nums }
+.billrow { border-radius:14px; background:var(--field); padding:10px 12px }
+.company-tools { padding-top:14px; margin-top:14px; border-top:1px solid var(--line) }
+.company-tools[hidden] { display:none }
+.manage { margin-left:auto }
+.manage svg { width:16px; height:16px }
+.manage[aria-expanded=true] { background:var(--soft); color:var(--gold); border-color:transparent }
+.manage[aria-expanded=true] svg { transform:rotate(180deg) }
+.actions .danger { background:transparent; border-color:var(--line) }
+.actions .danger:hover:not(:disabled) { background:var(--bad-bg); border-color:var(--bad) }
+
+@media (max-width:680px) {
+  header { flex-wrap:wrap; align-items:flex-start; margin-bottom:20px }
+  header > div:first-child { flex:1 1 170px }
+  .header-actions { margin-left:auto }
+  .cards:not(.money) { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+  .cards:not(.money) .stat { display:block; border-radius:18px; padding:14px 10px; min-height:0 }
+  .cards:not(.money) > .stat:last-child:nth-child(odd) { grid-column:auto }
+  .cards:not(.money) .stat span { font-size:.77rem; margin-top:6px }
+  .stat svg { display:none }
+  .cards.money { grid-template-columns:1fr; padding:4px 16px }
+  .money .stat { display:flex; justify-content:space-between; align-items:baseline; padding:12px 0; flex-wrap:wrap }
+  .money .stat + .stat { border-left:0; border-top:1px solid var(--line) }
+  .cards.money .stat b { font-size:1.05rem }
+  .money .stat span { order:-1 }
+  .company-filters { grid-template-columns:minmax(0,1fr); gap:8px }
+  .company-filters :is(input,select) { font-size:1rem }
+  .meta { column-gap:14px }
+  .actions > * { flex:1 1 auto }
+  .manage { margin-left:0 }
+}
+@media (max-width:540px) {
+  header { display:grid; grid-template-columns:minmax(0,1fr) auto; row-gap:6px; align-items:center }
+  header > div:first-child { display:contents }
+  header h1, header .subtitle { grid-column:1/-1; margin:0 }
+  header .eyebrow { margin:0 }
+  .header-actions { grid-area:1/2; margin:0 }
+  .company .actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .company .actions[hidden] { display:none }
+  .company .actions > :last-child:nth-child(odd) { grid-column:1/-1 }
+  .company .actions > * { padding-inline:8px }
+}
+@media (max-width:380px) {
+  .cards:not(.money) .stat { text-align:center; padding-inline:4px }
+  .cards:not(.money) .stat span { font-size:.73rem }
+  dialog .row > * { flex:1 1 auto }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .manage svg { transition:transform .24s var(--ease) }
+  button[type=submit]:disabled::before { animation:manager-busy .85s linear infinite }
+  .toast, .error:not(:empty) { animation:manager-notice .22s var(--ease) }
+  dialog[open]::backdrop { animation:manager-backdrop .2s var(--ease) }
+}
+@keyframes manager-notice {
+  from { opacity:.35; translate:0 6px }
+  to { opacity:1; translate:0 0 }
+}
+@keyframes manager-backdrop { from { opacity:0 } }
+@keyframes manager-busy { to { transform:rotate(1turn) } }

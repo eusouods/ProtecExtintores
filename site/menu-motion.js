@@ -1,9 +1,49 @@
 (() => {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const animations = new WeakMap();
+  const effects = window.protecMotionFX;
+  if (effects && window.CSS?.supports('transition-timing-function', effects.spring)) {
+    document.documentElement.style.setProperty('--panel-glide', effects.spring);
+  }
+
+  // Only measure the selected row on navigation or when the rail actually resizes.
+  // One persistent surface lets the browser retarget an interrupted slide.
+  const rails = new WeakMap();
+  function alignRail(nav, slide) {
+    const selected = nav.querySelector('button[aria-current="page"]');
+    const marker = rails.get(nav);
+    if (!selected?.offsetWidth || !marker) {
+      nav.removeAttribute('data-rail-ready');
+      return;
+    }
+    marker.style.transitionDuration = slide && nav.hasAttribute('data-rail-ready') ? '' : '0s';
+    marker.style.width = selected.offsetWidth + 'px';
+    marker.style.height = selected.offsetHeight + 'px';
+    marker.style.transform = `translate(${selected.offsetLeft}px,${selected.offsetTop}px)`;
+    nav.setAttribute('data-rail-ready', '');
+  }
+  const sizes = window.ResizeObserver && new ResizeObserver(entries => {
+    for (const {target} of entries) alignRail(target, false);
+  });
   window.protecMotion = Object.freeze({
+    highlight(nav) {
+      if (!nav || !sizes) return;
+      if (!rails.has(nav)) {
+        const marker = document.createElement('i');
+        marker.className = 'panel-nav-marker';
+        marker.setAttribute('aria-hidden', 'true');
+        nav.prepend(marker);
+        rails.set(nav, marker);
+        sizes.observe(nav);
+      }
+      alignRail(nav, true);
+    },
+    release(nav) {
+      if (nav) sizes?.unobserve(nav);
+    },
     transition(element, { axis = 'Y', direction = 1, duration = 285, delay = 0 } = {}) {
       if (!element) return;
+      if (effects) return effects.enter(element, { axis, direction, duration, delay });
       animations.get(element)?.cancel();
       if (reducedMotion.matches || !element.animate) return;
       const animation = element.animate([
@@ -30,6 +70,7 @@
     countUp(element, from, to, format) {
       const text = element?.firstChild;
       if (!text || reducedMotion.matches || from === to || !Number.isFinite(to)) return;
+      if (effects) return effects.count(element, from, to, format);
       const start = performance.now();
       function draw(value) {
         element.dataset.currentValue = value;

@@ -84,6 +84,9 @@ try {
     await until(() => show(selector), `Controle invisível: ${selector}`);
     await evaluate(sel => document.querySelector(sel).click(), selector);
   }
+  await send('Page.enable');
+  await send('Network.enable');
+  await send('Network.setBlockedURLs', {urls:['https://*']});
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     const networkFetch = window.fetch;
     window.fetch = (input, options) => {
@@ -96,6 +99,7 @@ try {
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
   await send('Page.navigate', { url });
   await until(() => evaluate(() => document.readyState === 'complete' && Boolean(window.protecOfflineLoaded && window.openServiceDetails && window.protecClientView)), 'Módulos do site não iniciaram');
+  assert.equal(await evaluate(() => typeof window.protecMotionFX?.enter), 'function', 'Componente local de movimento não abriu');
 
   const offlineCheck = await evaluate(async () => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
@@ -166,10 +170,12 @@ try {
     const payment = document.querySelector('.protec-summary-card[data-tone=payment]');
     const amount = payment.querySelector('strong');
     const start = Number(amount.dataset.currentValue);
-    await new Promise(done => setTimeout(done, 130));
+    // Sample inside the page so a busy test runner cannot miss a short transition.
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
     const delays = [...document.querySelectorAll('.protec-summary-card')].map(card =>
       card.getAnimations().find(animation => animation.effect.getTiming().duration === 400)?.effect.getTiming().delay);
-    return { start, delays, label: payment.getAttribute('aria-label') };
+    await new Promise(done => setTimeout(done, 115));
+    return { start, delays, intermediate:Number(amount.dataset.currentValue), label: payment.getAttribute('aria-label') };
   });
   assert.deepEqual(await evaluate(() => [...document.querySelectorAll('.material-overview-card strong')].map(element => element.textContent)), ['0', '1', '2', '2'], 'Os cartões devem refletir equipamentos, serviços, clientes e alertas reais');
   assert.deepEqual(await evaluate(() => [...document.querySelectorAll('.material-recent-row')].map(row => row.dataset.opsOrder).sort()), ['s1', 's2'], 'Serviços recentes devem excluir ordens canceladas');
@@ -178,11 +184,16 @@ try {
   assert.equal(motion.start, 0);
   assert.match(motion.label, /R\$\s100,00/);
   assert.ok(motion.delays[0] < motion.delays[2] && motion.delays[0] <= motion.delays[1] && motion.delays[1] <= motion.delays[2], JSON.stringify(motion));
-  await until(() => evaluate(() => {
-    const value = Number(document.querySelector('.protec-summary-card[data-tone=payment] strong').dataset.currentValue);
-    return value > 0 && value < 10000;
-  }), 'Nenhum valor intermediário apareceu na contagem');
+  assert.ok(motion.intermediate>0 && motion.intermediate<10000,'Nenhum valor intermediário apareceu na contagem');
   await until(() => evaluate(() => document.querySelector('.protec-summary-card[data-tone=payment] strong').dataset.currentValue === '10000'), 'Contador não chegou ao valor correto');
+  await until(() => show('#adminNav .panel-nav-marker'), 'Marcador do menu lateral não apareceu');
+  const navColors = await evaluate(() => {
+    const button=document.querySelector('#adminNav [aria-current=page]');
+    const marker=document.querySelector('#adminNav .panel-nav-marker');
+    const bounds=marker.getBoundingClientRect(), target=button.getBoundingClientRect();
+    return [getComputedStyle(button).color,getComputedStyle(marker).backgroundColor,Math.abs(bounds.top-target.top)];
+  });
+  assert.ok(navColors[2]<2 && contrastRatio(...navColors)>=4.5,'Destaque lateral fora do lugar ou sem contraste: '+navColors);
   assert.equal(await evaluate(() => {
     window.overview(document.getElementById('content'));
     return document.querySelector('.protec-summary-card[data-tone=payment] strong').dataset.currentValue;
@@ -209,6 +220,16 @@ try {
   await evaluate(() => closeModal());
 
   await click('#adminTabbar [data-go=services]');
+  await until(() => evaluate(() => window.page==='services' && document.querySelector('#adminTabbar [data-go=services]').getAttribute('aria-current')==='page'), 'Navegação móvel não destacou os serviços');
+  assert.ok(await evaluate(() => {
+    const bar = document.querySelector('#adminTabbar').getBoundingClientRect();
+    return bar.left >= 0 && bar.right <= innerWidth && Math.abs(bar.left + bar.right - innerWidth) <= 2;
+  }), 'Menu inferior deve estar centralizado');
+  await evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown',{ctrlKey:true,key:'k',bubbles:true})));
+  await until(()=>show('#adminSearch input'), 'Ctrl+K não abriu a busca');
+  assert.equal(await evaluate(()=>window.page), 'services','Busca não deve tirar o usuário da tela atual');
+  await evaluate(()=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
+  assert.equal(await show('#adminSearch input'), false, 'Escape não fechou a busca');
   await click('#pageTabs [data-go=service-clients]');
   await until(() => evaluate(() => location.pathname.endsWith('/servicos-por-cliente')), 'A rota Serviços por cliente não foi atualizada');
   await evaluate(() => { window.testBackCalls = 0; const prior = window.go; window.go = (...args) => { window.testBackCalls++; return prior(...args); }; history.back(); });
@@ -374,6 +395,10 @@ try {
   }
   await evaluate(theme=>{document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme},originalTheme);
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  if (process.env.PROTEC_MOTION_PREVIEW) {
+    const {preview} = await import('./motion/preview.mjs');
+    await preview({send,evaluate}, process.env.PROTEC_MOTION_PREVIEW);
+  }
   await click('[data-settings-open="fiscal"]');
   await until(() => show('[data-fiscal-wizard]'), 'Preparação fiscal não apareceu nas configurações');
   assert.equal(await evaluate(()=>document.querySelectorAll('[data-fiscal-wizard] .fiscal-progress li').length),4);
@@ -434,6 +459,9 @@ try {
       await until(()=>evaluate(()=>Boolean(document.querySelector('link[href*="seller-material.css"]')?.sheet)), 'Estilos de vendas não carregaram');
       const visible=await evaluate(()=>{const main=document.querySelector('#employeePortal[data-team-mobile-role="seller"] .seller-dashboard');const r=main.getBoundingClientRect();return r.width>0&&r.left>=-1&&r.right<=innerWidth+1});
       assert.equal(visible,true,'Painel de vendas deve caber na tela móvel');
+      await click('[data-team-orders]');
+      await until(()=>evaluate(()=>document.querySelector('#employeePortal').dataset.teamMobilePage==='orders'),'Atalho das ordens de venda não funcionou');
+      await click('.team-mobile-bar [data-destination=overview]');
     }
     assert.equal(await evaluate(sel => {
       document.querySelector(sel).click();

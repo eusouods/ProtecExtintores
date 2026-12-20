@@ -1,5 +1,5 @@
 import {mountDataTools} from './data-tools.mjs?v=protec-interface-82';
-import './team-mobile.mjs';
+import './team-mobile.mjs?v=protec-interface-82&rev=motion-1';
 import {mountWorkshop,bindWorkshopOrder} from './workshop-ui.mjs?v=protec-interface-82';
 import {equipmentGroups,powderCapacity} from './workshop-rules.mjs?v=protec-interface-82';
 import {cancelled,completed,estimateFinance,localDay,missingVideos,billingOwner,teamDiscount,servicePolicy,employeeCreatedService} from './service-rules.mjs?v=protec-interface-82';
@@ -116,11 +116,11 @@ function adminHome(host){
  const expired=schedules.filter(order=>order.nextMaintenanceMonth<month).length;
  const upcoming=schedules.filter(order=>order.nextMaintenanceMonth>=month&&order.nextMaintenanceMonth<=limit).length;
  const alertRows=[
-  [expired,'Manutenção(ões) vencida(s)','danger'],
-  [upcoming,'Manutenção(ões) nos próximos meses','warning'],
-  [review.length,'Serviço(s) aguardando revisão','info'],
-  [lowStock,'Item(ns) com estoque baixo','warning'],
-  [window.adminOffline?.conflicts?1:0,'Sincronização precisa de revisão','danger']
+  [expired,expired===1?'Manutenção vencida':'Manutenções vencidas','danger'],
+  [upcoming,upcoming===1?'Manutenção próxima do vencimento':'Manutenções próximas do vencimento','warning'],
+  [review.length,review.length===1?'Serviço aguardando revisão':'Serviços aguardando revisão','info'],
+  [lowStock,lowStock===1?'Item com estoque baixo':'Itens com estoque baixo','warning'],
+  [window.adminOffline?.conflicts?1:0,'Sincronização pendente de revisão','danger']
  ].filter(([count])=>count>0);
  const dueOrders=schedules.map(order=>({month:order.nextMaintenanceMonth,label:order.clientName||order.code||'Serviço',detail:order.code||'Manutenção',id:order.id}));
  const dueEquipment=(db.equipmentRegistry?.equipment||[]).filter(item=>!item.archivedAt&&/^\d{4}-(0[1-9]|1[0-2])$/.test(item.nextMonth||'')).map(item=>({month:item.nextMonth,label:item.type||'Extintor',detail:(db.clients||[]).find(client=>client.id===item.clientId)?.name||'Equipamento cadastrado'}));
@@ -133,7 +133,7 @@ function adminHome(host){
  const message=review.length===1?'1 ordem aguarda sua revisão.':review.length?`${review.length} ordens aguardam sua revisão.`:'Acompanhe os atendimentos da equipe.';
  const shortcuts=[['workshop','money','Pó, preços e envios','Estoque e aceite da equipe'],['alerts','review','Alertas da operação','Ver pendências'],['reports','orders','Relatórios','Conferir resultados']];
  host.innerHTML=`<div class="ops-admin-home protec-overview">
-  <header class="ops-hero"><div><h1>Olá, equipe!</h1><p>Gestão de serviços e extintores em um só lugar.</p></div><button class="btn" type="button" id="opsNewService">${overviewIcon('plus')} Nova ordem</button></header>
+  <header class="ops-hero"><div><h1>Olá, equipe!</h1><p>${esc(message)}</p></div><button class="btn" type="button" id="opsNewService">${overviewIcon('plus')} Nova ordem</button></header>
   <div class="material-overview-metrics" aria-label="Resumo da empresa">${previewMetrics.map(([icon,label,value,page])=>`<button type="button" class="material-overview-card" data-ops-nav="${page}" aria-label="${esc(label+': '+summaryNumber.format(value))}"><span class="material-overview-icon" data-kind="${icon}">${overviewIcon(icon)}</span><span class="material-overview-label">${esc(label)}<strong>${summaryNumber.format(value)}</strong></span></button>`).join('')}</div>
   <section class="material-recent-panel" aria-labelledby="material-recent-title"><header><h2 id="material-recent-title">Serviços recentes</h2>${overviewLink('Ver todos','services')}</header>${recentServices(recent)}</section>
   <div class="material-alerts-grid"><section class="material-recent-panel material-alerts-panel" aria-labelledby="material-alerts-title"><header><h2 id="material-alerts-title">Alertas e pendências</h2>${overviewLink('Ver todos','alerts')}</header>${alertRows.length?alertRows.map(([count,label,tone])=>`<button type="button" class="material-alert-row" data-tone="${tone}" data-ops-nav="alerts">${overviewIcon('alert')}<span>${esc(count+' '+label)}</span><span aria-hidden="true">›</span></button>`).join(''):'<p class="material-recent-empty">Nenhuma pendência encontrada.</p>'}</section>
@@ -244,7 +244,20 @@ export function openOrderDetail(s,{readVideo,onAction}={}){
  const selectedDetails=`${groupedOrderItems(s)}${s.powderRecordedAt?'<h3>Consumo de pó confirmado na ordem</h3><p>'+(s.powderUsage||[]).map(r=>'Pó '+esc(r.agent)+': '+r.grams/1000+' kg').join(' · ')+'</p>':''}${s.adminOwned?'<p class=ops-note>Ordem assumida pela empresa. Criador original: '+esc(s.registeredBy)+'.</p>':''}${s.retailAmount!=null?'<p><b>Valor ao cliente: '+money(Math.round(s.retailAmount*100))+'</b> · '+(s.retailPriceSource==='suggested'?'Sugestão aplicada':'Valor combinado')+'</p>':''}${s.suggestedRetailCents!=null&&(s.retailAmount==null||Math.round(s.retailAmount*100)!==Number(s.suggestedRetailCents))?'<p class="ops-note">Sugestão registrada: '+money(s.suggestedRetailCents)+'</p>':''}`;
  const body=`<div class="ops-order-detail" data-ops-detail="${esc(s.id)}"><header class="ops-detail-hero"><div><span class="ops-code">${esc(s.code||'Ordem local')}</span><h2>${esc(s.clientName||'Cliente não informado')}</h2><p>${esc(s.serviceType||'Manutenção')} · ${day(s.date)}</p></div><span class="ops-badge">${esc(orderStatus(s))}</span></header><nav class="ops-detail-tabs" aria-label="Seções da ordem">${sections.map(([id,title])=>`<button type="button" data-ops-section="${id}" aria-pressed="${id==='summary'}">${title}</button>`).join('')}</nav><section data-ops-pane="summary">${selectedDetails}<ol class="ops-progress">${stages.map((label,index)=>`<li class="${index<done?'is-done':index===done?'is-current':''}" ${index===done?'aria-current="step"':''}><span>${index<done?'✓':index+1}</span><b>${label}</b></li>`).join('')}</ol>${cancelled(s)?'<p class="ops-alert">Esta ordem foi cancelada. O histórico permanece disponível.</p>':''}${s.localPending?'<p class="ops-alert">Há registros salvos neste aparelho aguardando confirmação de envio.</p>':''}<dl class="ops-summary-grid">${[['Responsável técnico',s.employeeName||'Aguardando aceite'],['Vendedor',s.sellerName||'Administração'],['Equipamentos',s.items?.length||0],['Pinturas',s.paintingQuantity||0],...(s.retailAmount!=null?[['Preço informado ao cliente',money(s.retailAmount*100)]]:[]),...(admin?[['Telefone',s.clientPhone||'Não informado'],['E-mail',s.clientEmail||'Não informado']]:[])].map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>${isPaused(s)?`<div class="ops-alert"><b>Serviço pausado</b><p>${esc(s.pauseReason)} · ${instant(s.pausedAt)}</p></div>`:''}<h3>Observações da ordem</h3><p>${esc(s.notes||'Nenhuma observação adicional.')}</p><div class="ops-detail-actions">${admin&&s.closed&&!cancelled(s)?'<button type="button" class="btn btn-soft btn-small" data-ops-receipt>Ver comprovante</button>':''}${admin&&hasActions?'<button type="button" class="btn btn-soft btn-small" data-ops-review>Revisar dados</button><button type="button" class="btn btn-soft btn-small" data-ops-contacts>Vincular cliente / vendedor</button><button type="button" class="btn btn-small" data-ops-finalize>Finalizar serviço</button>':''}${techActions.filter(([action])=>(s.items?.length||!['technical','painting','stage'].includes(action))&&(action!=='powder'||Object.values(powderCapacity(s)).some(Boolean))).map(([action,label])=>`<button type="button" class="btn ${['complete','claim','resume','stage'].includes(action)?'':'btn-soft'} btn-small" data-ops-tech="${action}">${label}</button>`).join('')}</div></section><section data-ops-pane="equipment" hidden><h3>Equipamentos e evidências</h3><p class="ops-note">Cada vídeo fica vinculado à peça e ao equipamento correspondente.</p>${technical||empty('Nenhum equipamento informado.')}</section>${admin||charge?`<section data-ops-pane="finance" hidden><h3>${admin?'Custos e resultado':'Pagamento da ordem'}</h3>${admin?financeDetail(s):''}<h3>Recebimento</h3>${billing}${!admin&&charge?.payment?.status!=='paid'?'<button type="button" class="btn btn-small" data-ops-pay-team>Pagar com Pix / ver acerto</button>':''}${admin&&s.closed&&s.finance&&s.finance.payment?.status!=='paid'?'<button class="btn btn-small" type="button" data-ops-receive>Registrar recebimento</button>':''}${admin&&s.billingVersion===2&&!(s.workshopVersion>=44)&&!s.closed?'<button type="button" class="btn btn-soft btn-small" data-ops-internal-quote>Definir valor interno base</button>':''}${admin&&!s.closed&&!cancelled(s)?'<button class="btn btn-soft btn-small" type="button" data-ops-costs>Adicionar custos ou itens</button>':''}</section>`:''}<section data-ops-pane="history" hidden><h3>Histórico e responsáveis</h3><ol class="ops-timeline">${events.map(event=>`<li><time>${instant(event.at)}</time><h4>${esc(event.action||event.status||'Atualização')}</h4>${event.description?`<p>${esc(event.description)}</p>`:''}<small>${event.by?'Registrado por '+esc(event.by):'Registro do sistema'}</small></li>`).join('')||'<li>Nenhum evento adicional registrado.</li>'}</ol></section></div>`;
  window.openModal('Ordem de serviço',body,()=>true,'Fechar');const root=document.getElementById('editForm');root.closest('.modal').classList.add('ops-detail-modal');bindWorkshopOrder(root,s);if(!technical)root.querySelector('[data-ops-pane=equipment]')?.remove();
- root.querySelectorAll('[data-ops-section]').forEach(b=>b.onclick=()=>{root.querySelectorAll('[data-ops-section]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));root.querySelectorAll('[data-ops-pane]').forEach(p=>p.hidden=p.dataset.opsPane!==b.dataset.opsSection);});
+ const tabs=[...root.querySelectorAll('[data-ops-section]')];
+ const panes=[...root.querySelectorAll('[data-ops-pane]')];
+ tabs.forEach((button,index)=>{
+  const pane=panes.find(item=>item.dataset.opsPane===button.dataset.opsSection);
+  pane.id='ops-pane-'+button.dataset.opsSection;
+  button.setAttribute('aria-controls',pane.id);
+  button.onclick=()=>{
+   const current=tabs.findIndex(item=>item.getAttribute('aria-pressed')==='true');
+   if(index===current)return;
+   tabs.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+   panes.forEach(item=>item.hidden=item!==pane);
+   window.protecMotion?.transition(pane,{axis:'X',direction:Math.sign(index-current),duration:255});
+  };
+ });
  root.querySelector('[data-ops-receipt]')?.addEventListener('click',()=>window.showServiceReceipt(s.id));
  root.querySelector('[data-ops-review]')?.addEventListener('click',()=>window.openAdminServiceReview(s.id));
  root.querySelector('[data-ops-contacts]')?.addEventListener('click',()=>window.editOrderContacts(s.id));
@@ -344,9 +357,17 @@ function enhanceTeam(){
   summary.querySelector('[data-ops-current]')?.addEventListener('click',()=>window.offlineServices?.openDetails(current.id));
   summary.querySelector('[data-ops-pause]')?.addEventListener('click',()=>window.offlineServices?.pauseService(current.id));
   summary.querySelector('[data-ops-assigned]')?.addEventListener('click',()=>host.querySelector('[data-employee-scope="assigned"]')?.click());
+ if(role()==='seller'){
+  const action=document.createElement('button');
+  action.type='button';
+  action.className='btn btn-soft';
+  action.dataset.teamOrders='';
+  action.textContent='Ver minhas ordens';
+  summary.querySelector('header').append(action);
+ }
 }
 function install(){
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./operations-ui.css?v=protec-interface-82&rev=modal-surface-2',import.meta.url);document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./operations-ui.css?v=protec-interface-82&rev=dialog-motion-1',import.meta.url);document.head.append(css);
  window.overview=adminHome;
  window.openServiceDetails=id=>{const list=role()==='admin'?db.services:role()==='employee'?window.employeePortalState?.services:window.sellerPortalState?.services;const s=(list||[]).find(s=>s.id===id);if(!s)return window.toast('Ordem não encontrada. Atualize os dados.');if(['employee','seller'].includes(role())&&window.offlineServices?.ready)return window.offlineServices.openDetails(id);openOrderDetail(s);};
  window.recordOrderReceipt=id=>{

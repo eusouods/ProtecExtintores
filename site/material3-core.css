@@ -18,7 +18,7 @@ html:root {
   --m3-shadow: 0 3px 12px rgb(19 38 70 / 8%);
   --m3-shadow-hover: 0 8px 24px rgb(19 38 70 / 14%);
   --ui-bg: #f7f9fe;
-  --ui-panel: #ffffff;
+  --ui-panel: #fcfdff;
   --ui-raised: #edf2fa;
   --ui-hover: #e3ecfa;
   --ui-border: #d7e0ef;
@@ -27,15 +27,15 @@ html:root {
   --ui-accent: #1655c7;
   --ui-brand: #edf2fa;
   --ui-brand-rgb: 237 242 250;
-  --ui-panel-rgb: 255 255 255;
+  --ui-panel-rgb: 252 253 255;
 }
 
 html:root[data-theme="dark"] {
-  --ui-bg: #101114;
-  --ui-panel: #1a1c20;
-  --ui-raised: #24272d;
-  --ui-hover: #303947;
-  --ui-border: #404752;
+  --ui-bg: #0f172a;
+  --ui-panel: #182438;
+  --ui-raised: #24334a;
+  --ui-hover: #30425d;
+  --ui-border: #354760;
   --ui-control: #8d9aae;
   --ui-text: #eff3fc;
   --ui-muted: #b9c2d1;
@@ -43,10 +43,10 @@ html:root[data-theme="dark"] {
   --ui-action: #2867dd;
   --ui-action-hover: #2259c1;
   --ui-accent: #a4c7ff;
-  --ui-brand: #1b1e23;
-  --ui-brand-rgb: 27 30 35;
-  --ui-panel-rgb: 26 28 32;
-  --ui-hero: #101114;
+  --ui-brand: #182438;
+  --ui-brand-rgb: 24 36 56;
+  --ui-panel-rgb: 24 36 56;
+  --ui-hero: #0f172a;
   --ui-hero-end: #1b2636;
   --ui-scrim-rgb: 0 0 0;
   --m3-shadow: 0 3px 12px rgb(0 0 0 / 24%);

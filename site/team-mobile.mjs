@@ -110,6 +110,7 @@ function mount(role) {
   if (bar?.dataset.role === role && bar.isConnected && sheet?.isConnected && sidebar?.isConnected) return;
   bar?.remove();
   sheet?.remove();
+  window.protecMotion?.release(sidebar?.querySelector('#teamDesktopNav'));
   sidebar?.remove();
   bar = document.createElement('nav');
   bar.className = 'team-mobile-bar';
@@ -176,7 +177,7 @@ function sync() {
   if (header && !header.querySelector('[data-team-mobile-title]')) {
     const title = document.createElement('span');
     title.dataset.teamMobileTitle = '';
-    title.innerHTML = '<span class="mobile-team-brand">' + String(window.db?.settings?.company || 'Painel').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) + '</span><b></b>';
+    title.innerHTML = '<span class="mobile-team-brand"></span><b></b>';
     header.prepend(title);
   }
   mount(role);
@@ -186,6 +187,9 @@ function sync() {
   const tabChanged = root.dataset.teamMobilePage !== current;
   root.dataset.teamMobilePage = current;
   const title = root.querySelector('[data-team-mobile-title] b');
+  const brand = root.querySelector('.mobile-team-brand');
+  const company = window.db?.settings?.company || '';
+  if (brand && brand.textContent !== company) brand.textContent = company;
   const label = tabs[role].find(([id]) => id === current)[1];
   if (title && title.textContent !== label) title.textContent = label;
   setSections(main);
@@ -201,6 +205,7 @@ function sync() {
   sidebar.querySelector('[data-option="register"]').hidden = !root.querySelector('[data-team-register]');
   sidebar.querySelector('[data-option="theme"]').hidden = !root.querySelector('.theme-toggle');
   updatePill();
+  if (accountChanged || tabChanged) window.protecMotion?.highlight(sidebar.querySelector('#teamDesktopNav'));
   if (accountChanged || tabChanged) window.protecMotion?.enterView(current === 'agenda' ? agenda : main);
 }
 
@@ -214,7 +219,7 @@ if (root) {
   new MutationObserver(schedule).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   root.addEventListener('click', event => {
     if (!root.dataset.teamMobileRole) return;
-    const shortcut = mobile.matches ? '[data-ops-assigned], [data-team-last]' : '[data-ops-assigned]';
+    const shortcut = '[data-ops-assigned], [data-team-orders]' + (mobile.matches ? ', [data-team-last]' : '');
     if (event.target.closest(shortcut)) show('orders');
   });
   window.addEventListener('resize', () => {

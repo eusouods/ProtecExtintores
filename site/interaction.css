@@ -1,0 +1,186 @@
+/* First layer so shared interaction states take precedence over legacy page skins. */
+@layer protecMotion {
+  :root { --panel-glide: cubic-bezier(.2,.72,.23,1); }
+  :is(#dashboard, #employeePortal, #login, #modalRoot, #adminMore) :is(button, a, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--ui-focus) !important;
+    outline-offset: 2px !important;
+  }
+  :is(#login,#dashboard,#employeePortal,#modalRoot) :is(button, a, summary, input, select, textarea) {
+    scroll-margin-block: 84px;
+  }
+  :is(#login, #dashboard, #employeePortal, #modalRoot) :is(input:not([type=checkbox],[type=radio],[type=file]), select, textarea):focus-visible {
+    border-color: var(--ui-focus) !important;
+    box-shadow: 0 0 0 3px rgb(var(--ui-accent-rgb) / .13) !important;
+  }
+  :is(#dashboard,#employeePortal) :is(.ops-metric,.material-overview-card,.protec-summary-card,.ops-money-list,.stat,td) {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Account identity is never replaced. Only unbranded workspaces get the default mark. */
+  :is(#login .brand, .sidebar .brand, .mobile-panel-brand):has(.brand-mark:empty)::before {
+    content: ""; display:block; width:32px; height:32px; flex:none; border-radius:11px;
+    background: var(--ui-action) url("./icons/panel-shield.svg") no-repeat center / 23px;
+  }
+  #login .login-aside {
+    background: radial-gradient(ellipse 76% 56% at 100% 0%,rgb(var(--ui-accent-rgb)/.12), transparent), var(--ui-panel) !important;
+  }
+  #login .login-aside::after { content:none !important; }
+  #login .login-promo h1 { font-size:clamp(34px,3.5vw,58px) !important; line-height:1.09 !important; }
+  #login .login-promo h1 span { color: var(--ui-accent) !important; }
+  #login .login-role-list > span {
+    display: grid !important; grid-template-columns: 1fr 1.55fr !important; column-gap: 10px;
+    text-align: left; border-color: var(--ui-border) !important;
+  }
+  #login .login-role-list small { font: 400 13px/1.55 "Segoe UI",sans-serif !important; }
+  #login .login-box { border-radius:26px !important; box-shadow: 0 12px 36px rgb(var(--ui-scrim-rgb)/.09) !important; }
+  #login .login-box .eyebrow { color:var(--ui-accent) !important; }
+  #login #loginForm :is(label,input) { font-size:14px !important; }
+  #login #loginForm input { font-size:16px !important; border-radius:14px !important; background:var(--ui-raised) !important; }
+  #login #loginForm button[type=submit] { font-size:15px !important; }
+  #login .login-note { font-size:13px !important; }
+
+  /* Rail and bottom navigation share the same sliding active surface. */
+  :is(#teamDesktopNav,#adminNav) { position:relative !important; isolation:isolate; }
+  :root { --panel-active-ink:#104798; }
+  :root[data-theme=dark] { --panel-active-ink:#c1dbff; }
+  #login .login-aside :is(.eyebrow,h1 span) { color:var(--panel-active-ink) !important; }
+  .panel-nav-marker {
+    display:none; pointer-events:none; position:absolute; inset:0 auto auto 0; z-index:-1;
+    background:var(--ui-selected); border-radius:15px;
+  }
+  [data-rail-ready] > .panel-nav-marker { display:block; }
+  :is(#teamDesktopNav,#adminNav)[data-rail-ready] button[aria-current=page] {
+    background:transparent !important; color:var(--panel-active-ink) !important; box-shadow:none !important;
+  }
+  :is(#teamDesktopNav,#adminNav) .admin-nav-item {
+    font-size:14px !important; font-weight:550 !important; min-height:46px !important; border-radius:15px !important;
+  }
+  :is(#teamDesktopNav,#adminNav) .admin-nav-item[aria-current=page] {font-weight:680 !important}
+  :is(.sidebar, .admin-top) :is(.material-profile,.avatar) {
+    background:var(--ui-selected) !important; color:var(--panel-active-ink) !important;
+  }
+  #dashboard .protec-search-toggle kbd { display:none; }
+  #adminSearch { width:100%; min-width:0; box-sizing:border-box; margin:12px auto 16px; scroll-margin-top:85px; }
+  #adminSearch[hidden], #adminSearch [hidden] { display:none !important; }
+  #adminSearch .admin-search-field { border-radius:18px !important; background:var(--ui-panel) !important; }
+  #adminSearch .admin-search-field:focus-within {outline:2px solid var(--ui-focus) !important;outline-offset:2px;}
+  #adminSearch input:focus-visible {outline:none !important;box-shadow:none !important;}
+  @media(min-width:901px) {
+    #dashboard .admin-top-right { width:auto !important; flex:0 1 auto !important; flex-wrap:nowrap !important; flex-direction:row !important; gap:10px !important; max-width:none !important; grid-template-columns: auto repeat(3,auto) !important; }
+    #dashboard .admin-top-right>.protec-search-toggle {
+      display:flex !important; width:clamp(200px,21vw,300px) !important;
+      padding:0 12px !important; flex:0 1 auto !important; gap:10px !important;
+      border-radius:22px !important; justify-content:flex-start !important;
+    }
+    #dashboard .admin-top-right>.protec-search-toggle span {font-size:13px !important;}
+    #dashboard .protec-search-toggle kbd {
+      display:block; margin-inline-start:auto; font:500 11px/1.3 "Segoe UI",sans-serif;
+      color:var(--ui-muted); border:1px solid var(--ui-border); padding:3px 7px; border-radius:7px; white-space:nowrap;
+    }
+  }
+  @media(max-width:1100px){#dashboard .protec-search-toggle kbd{display:none}}
+  /* Overview, service team and sales. */
+  :is(.ops-hero,.workspace-heading) h1 {font-size:clamp(27px,2.6vw,38px) !important; line-height:1.15 !important;letter-spacing:-.038em !important;}
+  :is(.ops-hero,.workspace-heading) p {color:var(--ui-muted) !important; font-size:14px !important;}
+  :is(#employeePortal,#dashboard) :is(.ops-hero,.workspace-heading) .btn {
+    background:var(--ui-action) !important;color:var(--ui-action-text) !important;border-radius:999px !important;
+    min-height:46px !important;padding-inline:20px !important;font-size:14px !important;
+  }
+  #dashboard .material-overview-metrics {gap:14px !important}
+  #dashboard :is(.material-overview-card,.material-recent-panel,.protec-summary-card,.protec-overview-surface),
+  #employeePortal #opsTeamSummary :is(.ops-metric,header) {
+    border-radius:20px !important; background:var(--ui-panel) !important; border:1px solid var(--ui-border) !important;
+    box-shadow: 0 2px 6px rgb(var(--ui-scrim-rgb)/.04) !important;
+  }
+  #dashboard .material-overview-card {padding:18px !important; min-height:96px !important;gap:14px !important;}
+  #dashboard .material-overview-icon {border-radius:16px !important; color:var(--ui-accent) !important; background:var(--ui-selected) !important;}
+  #dashboard .material-overview-icon[data-kind=alert] {background:var(--ui-warning-bg) !important; color:var(--ui-warning) !important;}
+  #dashboard .material-overview-label {font-weight:550 !important; font-size:14px !important; color:var(--ui-muted) !important}
+  #dashboard .material-overview-label strong {color:var(--ui-text) !important; font-size:30px !important;line-height:1.17 !important;}
+  #dashboard .material-recent-panel {padding:20px !important;}
+  #dashboard .material-recent-panel header h2 {font-size:19px !important; font-weight:650 !important}
+  #dashboard .material-recent-panel header button {color:var(--ui-accent) !important; background:transparent !important; border-color:transparent !important; font-size:13px !important;}
+  #dashboard :is(.material-recent-row,.material-alert-row,.material-due-row) {font-size:14px !important;}
+  #dashboard .material-recent-row {min-height:54px !important; }
+  #employeePortal :is(.seller-dashboard,.ops-team-summary,.workspace-metrics,.workspace-heading) {
+    background:transparent !important; box-shadow:none !important; border:none !important;
+  }
+  #employeePortal :is(.workspace-heading,.ops-team-summary) {padding:0 !important; margin:0 !important;}
+  #employeePortal #opsTeamSummary .workspace-metrics {gap:14px !important; border:none !important; padding:0 !important;margin:0 !important;}
+  #employeePortal #opsTeamSummary .ops-metric {padding:18px !important; gap:7px !important;}
+  #employeePortal #opsTeamSummary .ops-metric span:not(.protec-summary-icon) {font-size:13px !important; color:var(--ui-muted) !important;}
+  #employeePortal #opsTeamSummary .ops-metric strong {overflow-wrap:anywhere; font-size:clamp(20px,2vw,28px) !important;}
+  #employeePortal #opsTeamSummary header {padding:20px !important;}
+  #employeePortal .workspace-current-actions .btn {max-width:100% !important;white-space:normal !important;}
+  #employeePortal .mobile-team-brand:empty {display:none !important;}
+  #employeePortal #opsTeamSummary :is([data-team-orders],[data-ops-assigned]) {
+    background:var(--ui-selected) !important; color:var(--panel-active-ink) !important; min-height:46px !important;
+    border-color:transparent !important; font-size:14px !important; white-space:normal !important;
+  }
+  @media(max-width:900px){
+    #dashboard:has(#content > .page-title) .admin-top .crumb {display:none !important;}
+    #dashboard #content:has([data-settings-hub]) > .page-title {justify-content:flex-start !important; align-items:flex-start !important; text-align:left !important;}
+    body.admin-open #adminTabbar[aria-label], #employeePortal .team-mobile-bar[aria-label] {
+      box-sizing:border-box !important; inset-inline:12px !important; margin-inline:auto !important;
+      width:calc(100% - 24px) !important; max-width:520px !important;
+      padding:4px !important; grid-template-columns:repeat(5,minmax(0,1fr)) !important;
+      bottom:calc(9px + env(safe-area-inset-bottom,0px)) !important; border-radius:23px !important;
+      background:var(--ui-panel) !important; border:1px solid var(--ui-border) !important;
+      box-shadow:0 4px 24px rgb(var(--ui-scrim-rgb)/.16) !important;
+    }
+    body.admin-open #adminTabbar[aria-label] {grid-template-columns:repeat(4,minmax(0,1fr)) !important;}
+    :is(#adminTabbar,.team-mobile-bar) button {background:transparent !important; box-shadow:none !important;}
+    :is(#adminTabbar,.team-mobile-bar) button[aria-current=page] {color:var(--ui-accent) !important;}
+    :is(.admin-tab-pill,.team-mobile-pill) {background:var(--ui-selected) !important; border-radius:18px !important;}
+    #employeePortal:not(.hidden), #dashboard:not(.hidden) #content {padding-bottom:calc(98px + env(safe-area-inset-bottom,0px)) !important;}
+    #employeePortal .workspace-current-actions .btn {width:100% !important; max-width:none !important;}
+    #employeePortal .workspace-current-actions {width:100% !important; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)) !important;}
+    #employeePortal .workspace-heading {gap:12px !important;}
+    #employeePortal :is(.employee-main,.seller-dashboard) {row-gap:16px !important;}
+    #employeePortal #opsTeamSummary {margin-top:0 !important;gap:16px !important;}
+    #employeePortal :is(.seller-dashboard,.employee-main) {padding-inline:16px !important;}
+    #employeePortal #opsTeamSummary .workspace-metrics,#dashboard .material-overview-metrics {gap:10px !important;}
+    #employeePortal #opsTeamSummary .ops-metric {padding:14px !important;}
+    #dashboard .material-overview-card {padding:14px !important; min-height:90px !important; gap:9px !important;}
+    #dashboard .material-overview-label {font-size:12px !important;}
+    #dashboard .material-overview-label strong {font-size:24px !important;}
+    #dashboard .material-recent-panel {padding:14px !important;}
+    #dashboard .material-recent-panel header h2 {font-size:17px !important;}
+  }
+  @media(max-width:480px){
+    #dashboard .material-overview-card {display:flex !important; flex-direction:column !important; align-items:stretch !important;gap:12px !important;}
+    #dashboard .material-overview-icon {width:34px !important;height:34px !important;border-radius:12px !important;}
+    #dashboard .material-overview-label {display:flex !important;align-items:center;justify-content:space-between;gap:5px;white-space:normal !important;}
+    #dashboard .material-recent-row {display:grid !important; grid-template-columns:minmax(0,1fr) auto !important;align-items:center !important;gap:6px 10px !important;padding:14px 2px !important;}
+    #dashboard .material-recent-client {grid-area:1/1/2/3 !important;}
+    #dashboard .material-recent-code {grid-area:2/1 !important; font-weight:500; color:var(--ui-muted);font-size:12px;}
+    #dashboard .material-recent-type {grid-area:3/1 !important;font-size:12px;color:var(--ui-muted);}
+    #dashboard .material-recent-status {grid-area:2/2/4/3 !important; max-width:36vw; white-space:normal;}
+    #dashboard .material-recent-arrow {grid-area:1/2 !important;justify-self:end; color:var(--ui-muted);}
+  }
+  @media(hover:hover) and (pointer:fine) {
+    #dashboard :is(.material-overview-card,.protec-summary-card):hover {border-color:var(--ui-accent) !important;box-shadow:var(--m3-shadow-hover) !important;}
+    #dashboard :is(.material-recent-row,.material-due-row,.material-recent-panel header button):hover,
+    :is(#teamDesktopNav,#adminNav) button:not([aria-current]):not(:disabled):hover {background:var(--ui-raised) !important;}
+  }
+  @media(prefers-reduced-motion:no-preference) {
+    :is(.admin-tab-pill,.team-mobile-pill,.panel-nav-marker) {
+      transition-property:transform,width,height !important;
+      transition-duration:380ms; transition-timing-function:var(--panel-glide) !important;
+    }
+    :is(.admin-tab-pill,.team-mobile-pill) {transition-duration:380ms !important;}
+    :is(#login,#dashboard,#employeePortal,#modalRoot,#adminMore) :is(.btn,.admin-nav-item,.material-overview-card,.protec-summary-card,button[aria-pressed]) {
+      transition:background-color 170ms, border-color 180ms, box-shadow 220ms, scale 210ms var(--panel-glide), color 160ms !important;
+    }
+    :is(#login,#dashboard,#employeePortal,#modalRoot,#adminMore) :is(.btn,.material-overview-card,.protec-summary-card,button[aria-pressed]):active:not(:disabled) {scale:.976;transition-duration:75ms !important;}
+    #login:not(.hidden) :is(.login-box,.login-promo), #loginError:not(.hidden) {animation:panel-appear .36s var(--panel-glide) backwards !important;}
+    #login .login-role-list>span {animation:panel-appear .4s var(--panel-glide) .05s backwards;}
+    #login .login-role-list>span:nth-child(2) {animation-delay:.1s;}
+    #login .login-role-list>span:nth-child(3) {animation-delay:.15s;}
+    :is(#dashboard,#employeePortal,#modalRoot) details[open]>:not(summary) {animation:panel-appear .23s var(--panel-glide) backwards;}
+    @keyframes panel-appear {from{opacity:.82;translate:0 8px}to{opacity:1;translate:0 0}}
+  }
+  @media(prefers-reduced-motion:reduce){
+    :is(#dashboard,#login,#employeePortal,#modalRoot,#adminTabbar,#adminMore) *,
+    :is(.panel-nav-marker,.admin-tab-pill,.team-mobile-pill) {transition:none !important;animation:none !important;}
+  }
+}

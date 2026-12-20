@@ -171,14 +171,20 @@
       alert.setAttribute('aria-label','Alertas');alert.innerHTML=svg('bell');header.querySelector('.admin-top-right')?.prepend(alert);
       const searchToggle=document.createElement('button');searchToggle.type='button';searchToggle.className='protec-search-toggle';
       searchToggle.setAttribute('aria-label','Buscar no painel');searchToggle.setAttribute('aria-controls','adminSearch');searchToggle.setAttribute('aria-expanded','false');
-      searchToggle.innerHTML=svg('search')+'<span>Buscar cliente, serviço ou extintor...</span>';header.querySelector('.admin-top-right')?.prepend(searchToggle);
+      searchToggle.setAttribute('aria-keyshortcuts','Control+k Meta+k');
+      searchToggle.title='Buscar cliente, ordem ou série (Ctrl + K)';
+      searchToggle.innerHTML=svg('search')+'<span>Buscar no painel</span><kbd aria-hidden="true">'+(/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K')+'</kbd>';header.querySelector('.admin-top-right')?.prepend(searchToggle);
       searchToggle.onclick=()=>{
-        if((window.page||'overview')!=='overview')window.go('overview');
         search();
         const box=document.getElementById('adminSearch');
+        if (!box) return;
         box.hidden=!box.hidden;
         searchToggle.setAttribute('aria-expanded',String(!box.hidden));
-        if(!box.hidden)box.querySelector('input').focus();
+        if(!box.hidden){
+          box.querySelector('input').focus();
+          box.scrollIntoView({block:'nearest',behavior:'instant'});
+          window.protecMotion?.transition(box,{duration:220});
+        }
       };
       const profile=document.createElement('button');profile.type='button';profile.className='material-profile';profile.dataset.go='settings';profile.setAttribute('aria-label','Abrir configurações do perfil');profile.textContent=String(db.settings?.username||'AD').slice(0,2).toUpperCase();header.querySelector('.admin-top-right')?.append(profile);
       const title=document.createElement('span');title.className='mobile-receipts-title';title.textContent='Recebimentos';header.querySelector('.crumb')?.append(title);
@@ -225,7 +231,7 @@
     box.id = 'adminSearch'; box.hidden = true;
     document.querySelector('.protec-search-toggle')?.setAttribute('aria-expanded','false');
     box.innerHTML = `<label class="admin-search-field">${svg('search')}<input type="search" placeholder="Buscar cliente, ordem ou nº de série" aria-label="Buscar cliente, ordem, série ou responsável" autocomplete="off"></label><div class="admin-search-results" hidden></div>`;
-    c.prepend(box);
+    c.before(box);
     const input = box.querySelector('input'), out = box.querySelector('.admin-search-results');
     box.addEventListener('keydown',event=>{
       if(event.key!=='Escape')return;
@@ -336,7 +342,7 @@
     mount();
     const dash = document.getElementById('dashboard'), open = Boolean(dash && !dash.classList.contains('hidden'));
     document.body.classList.toggle('admin-open', open);
-    if (!open) { last=null;document.getElementById('adminMore')?.close();delete document.body.dataset.mobileAdminPage;return; }
+    if (!open) { last=null;document.getElementById('adminSearch')?.remove();document.getElementById('adminMore')?.close();delete document.body.dataset.mobileAdminPage;return; }
     const cur = window.page || 'overview', group = byPage[cur];
     const changed = cur !== last;
     if(document.body.dataset.mobileAdminPage!==cur)document.body.dataset.mobileAdminPage=cur;
@@ -354,17 +360,31 @@
         button.classList.toggle('active',active);
         if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
       });
-      if(cur!=='overview') document.querySelector('.protec-search-toggle')?.setAttribute('aria-expanded','false');
+      window.protecMotion?.highlight(document.getElementById('adminNav'));
+      const searchBox = document.getElementById('adminSearch');
+      if (searchBox) searchBox.hidden = true;
+      document.querySelector('.protec-search-toggle')?.setAttribute('aria-expanded','false');
       if(cur==='services') document.getElementById('crumb').textContent='Serviços';
       if(cur==='finance') document.getElementById('crumb').textContent='Recebimentos';
     }
     tabs(group, cur);
-    if (cur === 'overview') search();
     if (window.__protecPill) window.__protecPill();
     if (cur === 'settings') stagePanel();
     if (cur === 'services') tidyServices();
     if (changed) window.protecMotion?.enterView(document.getElementById('content'));
   }
+
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.shiftKey ||
+        !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k' ||
+        document.querySelector('dialog[open], #modalRoot > .modal-back, [aria-modal="true"]:not([hidden])')) return;
+    const button = document.querySelector('#dashboard:not(.hidden) .protec-search-toggle');
+    if (!button?.getClientRects().length || button.disabled) return;
+    event.preventDefault();
+    const input = document.querySelector('#adminSearch:not([hidden]) input');
+    if (input) input.select();
+    else button.click();
+  });
 
   document.addEventListener('click', event => {
     const t = event.target.closest('button, a'); if (!t) return;
@@ -416,7 +436,7 @@
   window.addEventListener('scroll', () => document.body.classList.toggle('is-scrolled', window.scrollY > 6), {passive: true});
   /* 4) efeito de toque nos botões */
   document.addEventListener('pointerdown', e => {
-    if (reduce) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || e.button !== 0) return;
     const b = e.target.closest && e.target.closest('.btn:not(.ibtn)');
     if (!b || b.disabled) return;
     const r = b.getBoundingClientRect(), s = Math.max(r.width, r.height), sp = document.createElement('span');

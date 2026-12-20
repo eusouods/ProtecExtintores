@@ -70,7 +70,7 @@ html:root body .ops-progress{display:grid;grid-template-columns:repeat(5,1fr);ga
 html:root body .ops-progress li{display:grid;justify-items:start;gap:7px;padding:12px 8px;border-bottom:3px solid var(--ui-border);color:var(--ui-muted);font-size:11px}
 html:root body .ops-progress li>span{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:var(--ui-raised);border:1px solid var(--ui-border)}
 html:root body .ops-progress .is-current{border-bottom-color:var(--ui-accent);color:var(--ui-text)}
-html:root body .ops-progress .is-current>span{background:var(--ui-accent);color:var(--ui-action-text)}
+html:root body .ops-progress .is-current>span{background:var(--ui-action);color:var(--ui-action-text)}
 html:root body #modalRoot .ops-order-detail .ops-progress .is-current>span{color:var(--ui-action-text)!important}
 html:root body .ops-alert{border:1px solid var(--ui-border);border-left:4px solid var(--ui-accent);background:var(--ui-raised);border-radius:10px;padding:14px;font-size:13px;margin:16px 0}
 html:root body .ops-detail-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
@@ -125,8 +125,9 @@ html:root body :is(.ops-admin-home,.ops-order-detail,.ops-team-summary) button:f
  html:root body .ops-progress{grid-template-columns:1fr;gap:0;padding-left:0}
  html:root body .ops-progress li{display:flex;align-items:center;gap:10px;border-bottom:0;border-left:3px solid var(--ui-border);padding:7px 12px}
  html:root body .ops-progress .is-current{border-left-color:var(--ui-accent)}
- html:root body .ops-detail-actions{position:sticky;bottom:0;background:var(--ui-panel);padding:12px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
- html:root body .ops-detail-actions button{min-height:46px}
+ html:root body .ops-detail-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ html:root body .ops-detail-actions button{min-width:0;min-height:46px;overflow-wrap:anywhere}
+ html:root body .ops-detail-actions button:last-child:nth-child(odd){grid-column:1/-1}
  html:root body .ops-equipment{padding:14px}
  html:root body .ops-evidence-grid{grid-template-columns:1fr}
  html:root body .ops-team-summary{padding:16px}
@@ -263,18 +264,81 @@ html:root body #employeePortal #opsBillingWallet button{align-self:flex-start}
 html:root body #employeePortal [data-offline-workbench]>.offline-tabs:first-child{gap:4px;padding:4px}
 html:root body #employeePortal [data-employee-scope]{font-size:11px;padding:10px 6px;min-width:0;line-height:1.4}
 }
-/* Detalhes da ordem: superfícies tonais e navegação Material 3. */
-@layer protecNeutral {
-  html:root body #modalRoot .ops-detail-modal {
-    background: color-mix(in srgb, var(--ui-bg) 94%, var(--ui-action) 6%) !important;
+}
+
+/* Cadastro e ordem compartilham a mesma hierarquia de superfícies em todos os perfis. */
+@layer protecMotion {
+  #modalRoot :is(.maintenance-registration-form,.ops-detail-modal) {
+    --order-surface: #f5f8ff;
+    --order-card: #eaf1fc;
+    --order-input: #fcfdff;
+    --order-secondary: #e0ebff;
+    background: var(--order-surface) !important;
     border: 1px solid var(--ui-border) !important;
-    border-radius: 26px !important;
+    border-radius: 24px !important;
     box-shadow: 0 24px 70px rgb(12 30 60 / 24%) !important;
     overflow: hidden;
   }
-  html:root body #modalRoot .ops-detail-modal :is(.modal-head,.modal-body,.modal-actions) {
+  @media screen {
+    :root[data-theme=dark] #modalRoot :is(.maintenance-registration-form,.ops-detail-modal) {
+      --order-surface: #182438;
+      --order-card: #202f45;
+      --order-input: #24334a;
+      --order-secondary: #30425d;
+      --ui-panel: var(--order-card);
+      --ui-raised: var(--order-input);
+      --ui-text: #eaf0ff;
+      --ui-action: #2563eb;
+    }
+  }
+  #modalRoot :is(.maintenance-registration-form,.ops-detail-modal) :is(.modal-head,.modal-body,.modal-actions) {
     background: transparent !important;
     border-color: var(--ui-border) !important;
+  }
+  #modalRoot :is(.maintenance-registration-form,.ops-detail-modal) .modal-body {
+    overflow-x: hidden;
+    overflow-wrap: anywhere;
+  }
+  #modalRoot :is(.maintenance-registration-form,.ops-detail-modal) :is(.btn-soft,.icon-btn) {
+    color: var(--ui-text) !important;
+    background: var(--order-secondary) !important;
+    border-color: var(--ui-border) !important;
+  }
+  @media (hover:hover) {
+    #modalRoot :is(.maintenance-registration-form,.ops-detail-modal) :is(.btn-soft,.icon-btn):enabled:hover {
+      border-color: var(--ui-accent) !important;
+      background: var(--ui-selected) !important;
+    }
+  }
+  #modalRoot .maintenance-registration-form :is(select,textarea,input:not([type=checkbox],[type=radio],[type=file])) {
+    background: var(--order-input) !important;
+  }
+  #modalRoot .maintenance-registration-form :is(.registration-choice-card,.registration-additional-services,.registration-service-card,.registration-price,.registration-review-summary) {
+    background: var(--order-card) !important;
+    border-radius: 18px !important;
+    box-shadow: none !important;
+    margin-block: 0 !important;
+  }
+  #modalRoot .maintenance-registration-form .team-equipment-section { margin-top: 0 !important; }
+  #modalRoot .maintenance-registration-form .team-equipment-section > h3 { margin-bottom: 4px !important; }
+  #modalRoot .maintenance-registration-form :is(.registration-line,.registration-sale-line) > .icon-btn {
+    font-size: 12px !important;
+    min-height: 48px !important;
+  }
+  #modalRoot .maintenance-registration-form [data-equipment-id] { grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+  /* A capacidade fixa ocupa uma linha própria sem deslocar quantidade nem remoção. */
+  @media (min-width:681px) {
+    @supports (grid-template-rows:subgrid) {
+      #modalRoot .maintenance-registration-form .registration-water-line { row-gap: 6px; }
+      #modalRoot .maintenance-registration-form .registration-water-line > label:not(:has([data-sale-condition])) {
+        grid-row: span 2;
+        grid-template-rows: subgrid;
+        row-gap: inherit;
+      }
+      #modalRoot .maintenance-registration-form .registration-water-line > label:has([data-fixed-capacity]) { grid-row: span 3; }
+      #modalRoot .maintenance-registration-form .registration-water-line > .icon-btn { grid-column: -2; grid-row: 2; }
+      #modalRoot .maintenance-registration-form .registration-sale-line.registration-water-line > .icon-btn { grid-row: 3; }
+    }
   }
   html:root body #modalRoot .ops-detail-modal .modal-head { padding: 20px 24px !important; }
   html:root body #modalRoot .ops-detail-modal .modal-body { padding: 24px !important; }
@@ -282,7 +346,7 @@ html:root body #employeePortal [data-employee-scope]{font-size:11px;padding:10px
   html:root body #modalRoot .ops-detail-modal .ops-detail-hero { gap: 16px; margin-bottom: 22px; }
   html:root body #modalRoot .ops-detail-modal .ops-detail-hero h2 { font-size: clamp(21px, 2.2vw, 27px); letter-spacing: -.025em; }
   html:root body #modalRoot .ops-detail-modal .ops-code { color: var(--ui-accent); letter-spacing: .07em; }
-  html:root body #modalRoot .ops-detail-modal .ops-badge { border-radius: 999px; padding: 7px 12px; background: var(--ui-raised) !important; }
+  html:root body #modalRoot .ops-detail-modal .ops-badge { border-radius: 999px; padding: 7px 12px; background: var(--order-secondary) !important; }
   html:root body #modalRoot .ops-detail-modal .ops-detail-tabs { gap: 8px; padding: 0 0 16px; margin-bottom: 20px; }
   html:root body #modalRoot .ops-detail-modal .ops-detail-tabs button {
     border-radius: 999px !important;
@@ -300,25 +364,39 @@ html:root body #employeePortal [data-employee-scope]{font-size:11px;padding:10px
     box-shadow: none !important;
   }
   html:root body #modalRoot .ops-detail-modal :is(.order-group,.ops-equipment,.ops-evidence,.ops-summary-grid) {
-    background: color-mix(in srgb, var(--ui-raised) 80%, var(--ui-bg) 20%) !important;
+    background: var(--order-card) !important;
     border: 1px solid var(--ui-border) !important;
     border-radius: 18px !important;
     box-shadow: none !important;
   }
-  html:root body #modalRoot .ops-detail-modal .order-group > h3 { background: transparent !important; }
+  html:root body #modalRoot .ops-detail-modal :is(.order-group > h3, .order-group li, [data-ops-pane], .ops-evidence-grid > section:not(.ops-evidence)) { background: transparent !important; }
   html:root body #modalRoot .ops-detail-modal .ops-summary-grid { gap: 18px; padding: 20px; }
   html:root body #modalRoot .ops-detail-modal .ops-progress li { border-bottom-width: 2px; }
   html:root body #modalRoot .ops-detail-modal .ops-progress li > span { width: 30px; height: 30px; }
+  #modalRoot .ops-detail-modal .ops-progress li:not(.is-current) > span { background: var(--order-secondary) !important; }
+  #modalRoot .ops-detail-modal .ops-detail-actions:empty { display: none !important; }
+  #modalRoot .ops-detail-modal .ops-metrics { background: transparent !important; box-shadow: none !important; }
+  #modalRoot .ops-detail-modal .ops-metric { background: var(--order-card) !important; }
   @media(max-width:650px) {
-    html:root body #modalRoot .ops-detail-modal { border-radius: 22px 22px 0 0 !important; }
+    #modalRoot :is(.maintenance-registration-form,.ops-detail-modal) { border-radius: 20px !important; }
+    #modalRoot .maintenance-registration-form .modal-head { padding: 14px 16px !important; }
+    #modalRoot .maintenance-registration-form .registration-step-nav { margin-bottom: 16px !important; }
+    #modalRoot .maintenance-registration-form :is(.registration-line,.registration-sale-line) > .icon-btn { width: 100% !important; }
+    #modalRoot .ops-detail-modal .ops-metric:last-child:nth-child(odd) { grid-column: 1/-1; }
     html:root body #modalRoot .ops-detail-modal :is(.modal-head,.modal-body,.modal-actions) { padding-left: 16px !important; padding-right: 16px !important; }
     html:root body #modalRoot .ops-detail-modal .ops-summary-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; padding: 16px; }
     html:root body #modalRoot .ops-detail-modal .ops-progress li { border-bottom: 0; }
   }
+  @media(max-width:385px) {
+    #modalRoot .maintenance-registration-form .registration-step-nav {
+      grid-template-columns: .7fr 1.3fr 1.3fr .7fr !important;
+      gap: 2px !important;
+    }
+    #modalRoot .ops-detail-modal .ops-metrics { grid-template-columns: minmax(0,1fr) !important; }
+  }
   @media(prefers-reduced-motion:reduce) {
     html:root body #modalRoot .ops-detail-modal .ops-detail-tabs button { transition: none !important; }
   }
-}
 }
 
 @layer protecNeutral {
@@ -389,9 +467,6 @@ html:root body #employeePortal .workspace-powder-stock small{font-size:12px}
 html:root body :is(#dashboard,#employeePortal,#modalRoot) .helper,html:root body .ops-note{font-size:13px!important;line-height:1.65!important}
 html:root body #modalRoot .maintenance-registration-form{max-width:900px!important}
 @media(max-width:760px){
- html:root body #modalRoot .maintenance-registration-form{
-  max-height:min(520px,max(56dvh,min(400px,100dvh)))!important;
- }
  html:root body #modalRoot .maintenance-registration-form .modal-actions>button{flex:1;min-width:0!important}
 }
 html:root body .registration-step-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid var(--ui-border)}
@@ -468,15 +543,4 @@ html:root body .registration-customer-fields{margin-top:0;gap:16px}
 html:root body .registration-step .team-contact-grid{grid-template-columns:1fr!important}
 html:root body .registration-step [data-customer-owner-note]{margin:0;font-size:13px}
 @media(max-width:760px){html:root body #modalRoot .registration-step-nav button{font-size:11px!important;line-height:1.35!important;min-width:0!important;white-space:normal!important;overflow-wrap:anywhere!important;padding:8px 2px!important}html:root body .registration-step-nav{gap:3px!important}}
-}
-/* As abas são áreas de conteúdo, não cartões brancos. Mantém os cartões
-   internos (resumo e evidências) visíveis e com as superfícies do tema. */
-@layer protecNeutral {
-  html:root body #modalRoot .ops-detail-modal .ops-order-detail > section[data-ops-pane],
-  html:root body #modalRoot .ops-detail-modal .ops-evidence-grid > section {
-    background: transparent !important;
-  }
-  html:root body #modalRoot .ops-detail-modal .ops-evidence-grid > section > .ops-evidence {
-    background: var(--ui-raised) !important;
-  }
 }

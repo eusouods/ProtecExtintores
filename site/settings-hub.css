@@ -1,11 +1,266 @@
-.settings-hub [hidden]{display:none!important}
-.settings-hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px;margin-top:24px}
-.settings-hub-button{display:flex;align-items:center;gap:16px;width:100%;min-height:112px;padding:20px;text-align:left;color:var(--ui-text,#20374a);background:var(--ui-panel,#f9fcff);border:1px solid var(--ui-border,#c5d8e6);border-radius:20px;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
-.settings-hub-button:hover{transform:translateY(-2px);border-color:var(--ui-action,#226b99);box-shadow:0 8px 24px rgb(22 49 84 / 10%)}
-.settings-hub-button:focus-visible,.settings-hub-back:focus-visible{outline:3px solid var(--ui-action,#226b99);outline-offset:3px}
-.settings-hub-button strong,.settings-hub-button small{display:block}.settings-hub-button strong{font-size:1rem}.settings-hub-button small{margin-top:6px;color:var(--ui-muted,#526b80);font-size:.82rem;line-height:1.4}
-.settings-hub-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:14px;background:var(--ui-raised,#dce9f3);color:var(--ui-action,#226b99);font-size:1.3rem}
-.settings-hub-arrow{margin-left:auto;color:var(--ui-action,#226b99);font-size:1.25rem}
-.settings-hub-section{margin-top:16px}.settings-hub-section>h2{font-size:1.4rem;margin:18px 0}.settings-hub-back{border:0;background:transparent;color:var(--ui-action,#226b99);padding:8px 0;cursor:pointer;font:inherit;font-weight:600}
-.settings-hub-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:16px;align-items:start}.settings-hub-cards>.fiscal-wizard{grid-column:1/-1}
-@media(prefers-reduced-motion:reduce){.settings-hub-button{transition:none}}
+/* Área de configurações e superfícies compartilhadas pelos assistentes. */
+.settings-hub {
+  --cfg-surface: #f9fbff;
+  --cfg-field: #f0f5fe;
+  --cfg-border: #d6e1f1;
+  --cfg-ink: #18243a;
+  --cfg-muted: #485c79;
+  --cfg-accent: #1655c7;
+  --cfg-tonal: #dfebff;
+  --cfg-outline: #7485a2;
+  --cfg-action: #175fdb;
+  --cfg-ease: cubic-bezier(.2,0,0,1);
+  container: settings / inline-size;
+  min-width: 0;
+}
+[data-theme="dark"] .settings-hub {
+  --cfg-surface: #182438;
+  --cfg-field: #24334a;
+  --cfg-border: #344763;
+  --cfg-ink: #eaf0ff;
+  --cfg-muted: #bac9df;
+  --cfg-accent: #aacbff;
+  --cfg-tonal: #254777;
+  --cfg-outline: #778daf;
+  --cfg-action: #2563db;
+}
+.settings-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 16px;
+  margin-top: 22px;
+}
+/* Indicadores compartilhados. Em telas estreitas o nome da etapa fica no título. */
+@layer protecMotion {
+  .settings-hub .settings-progress {
+    display:grid !important;
+    grid-auto-flow:column;
+    grid-auto-columns:minmax(0,1fr);
+    align-items:stretch;
+    list-style:none;
+    min-width:0;
+    gap:6px;
+    padding:0 0 16px;
+    margin:16px 0 0;
+    border-bottom:1px solid var(--cfg-border);
+  }
+  .settings-hub .settings-progress li {
+    display:flex !important;
+    gap:8px;
+    align-items:center;
+    justify-content:center;
+    color:var(--cfg-muted) !important;
+    border-radius:14px !important;
+    padding:8px !important;
+    min-width:0;
+    font-size:13px;
+    text-align:center;
+    line-height:1.35;
+    overflow-wrap:anywhere;
+  }
+  .settings-hub .settings-progress li>span {
+    display:grid;
+    place-items:center;
+    flex:none;
+    width:26px;
+    height:26px;
+    border:1px solid var(--cfg-outline);
+    border-radius:50%;
+    font-size:13px;
+  }
+  .settings-hub .settings-progress li[aria-current] {
+    background:var(--cfg-tonal) !important;
+    color:var(--cfg-ink) !important;
+  }
+  .settings-hub .settings-progress li[aria-current] span {
+    color:#fff !important;
+    background:var(--cfg-action) !important;
+    border-color:var(--cfg-action) !important;
+  }
+  .settings-hub .settings-progress li.passed span {
+    color:var(--ui-success) !important;
+    background:var(--ui-success-bg) !important;
+    border-color:transparent !important;
+  }
+  .settings-hub :is(.fiscal-step-label,.pix-wizard-indicator) {
+    color:var(--cfg-ink) !important; font-size:16px !important; scroll-margin-top:96px;
+  }
+  .settings-hub :is(.pix-wizard-actions,.fiscal-actions) {
+    gap:10px; justify-content:flex-end; border-top:1px solid var(--cfg-border); padding-top:16px;
+  }
+  .settings-hub :is(.pix-wizard-actions,.fiscal-actions) .btn:not([hidden]) {
+    min-height:46px !important; max-width:100%; border-radius:999px !important;
+  }
+  .settings-hub .fiscal-review {grid-template-columns:repeat(2,minmax(0,1fr)); margin:0;}
+  .settings-hub .fiscal-header h3 {display:none !important;}
+  .settings-hub .fiscal-header p {flex-basis:100%;}
+  .settings-hub .fiscal-wizard {margin:0 auto !important;width:100%;}
+  .settings-hub .fiscal-status {background:var(--ui-warning-bg) !important; color:var(--ui-warning) !important; border:0 !important;}
+  #pix-secret-help {font-size:13px; color:var(--cfg-muted); line-height:1.45;}
+  .settings-hub .fiscal-review div {padding:4px;overflow-wrap:anywhere;}
+  .settings-hub .fiscal-review dt {color:var(--cfg-muted);font-size:12px;}
+  .settings-hub .fiscal-review dd {margin:4px 0 0; color:var(--cfg-ink);font-size:14px;font-weight:600;}
+  .settings-hub .fiscal-message:empty {display:none !important;}
+  .settings-hub .fiscal-message:not(:empty) {background:var(--ui-warning-bg);color:var(--ui-warning);padding:12px;border-radius:12px;}
+  .settings-hub .fiscal-message.is-saved {background:var(--ui-success-bg);color:var(--ui-success);}
+  @container settings (max-width:710px) {
+    .settings-hub .settings-progress li {flex-direction:column;}
+    .settings-hub .settings-progress li>b {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;}
+    .settings-hub .fiscal-review {grid-template-columns:minmax(0,1fr);}
+    .settings-hub :is(.pix-wizard-actions,.fiscal-actions) .btn {flex:1 1 110px; min-width:0 !important;}
+  }
+}
+.settings-hub .settings-hub-button {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  width: 100%;
+  cursor: pointer;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.settings-hub-icon,.settings-hub-arrow {
+  display: grid;
+  place-items: center;
+  color: var(--cfg-accent);
+}
+.settings-hub-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 16px;
+  background: var(--cfg-tonal);
+}
+.settings-hub-arrow { justify-self: end; }
+.settings-hub-arrow svg,.settings-hub-back svg { width: 20px; height: 20px; }
+.settings-hub-copy { grid-column: 1/-1; grid-row: 2; align-self: start; }
+.settings-hub-copy :is(strong,small) { display: block; }
+.settings-hub-copy strong { font-size: 1.1rem; line-height: 1.3; }
+.settings-hub-copy small { margin-top: 6px; font-size: .875rem; line-height: 1.45; font-weight: 400; }
+.settings-hub-section {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 16px;
+  scroll-margin-block-start: 100px;
+}
+.settings-hub-section > :is(.settings-hub-back,.settings-hub-cards) { grid-column: 1/-1; }
+.settings-hub-section > h1 {
+  margin: 0;
+  font-size: clamp(1.45rem,3vw,2rem);
+  line-height: 1.25;
+  letter-spacing: -.03em;
+  overflow-wrap: anywhere;
+}
+.settings-hub-back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 100px;
+  cursor: pointer;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 650;
+}
+.settings-hub-jump select { max-width: min(100%,310px); }
+.settings-hub-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,420px),1fr));
+  align-items: start;
+  gap: 18px;
+  min-width: 0;
+}
+.settings-hub-cards > .config-card {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.settings-hub-cards > .config-card:only-child { width: min(100%,720px); justify-self: center; }
+.settings-hub-cards > .config-card > h3 { scroll-margin-block-start: 120px; }
+.settings-hub-cards :is(.form-field,.form-grid,fieldset,form,label) { min-width: 0; }
+.settings-hub :is(button,input,select,textarea) { scroll-margin-block: 100px; }
+@layer protecMotion {
+  #dashboard .page-title[hidden]:has(~ .settings-hub),
+  #dashboard .settings-hub [hidden] { display: none !important; }
+  .settings-hub :is(.settings-hub-button,.config-card) {
+    border: 1px solid var(--cfg-border) !important;
+    border-radius: 22px !important;
+    padding: clamp(16px,2cqi,24px) !important;
+    color: var(--cfg-ink) !important;
+    background: var(--cfg-surface) !important;
+    box-shadow: 0 4px 14px rgb(11 40 87 / 4%) !important;
+  }
+  .settings-hub .settings-hub-button { min-height: 0 !important; }
+  .settings-hub :is(.settings-hub-button,.config-card button) {
+    white-space: normal !important;
+    height: auto !important;
+    line-height: 1.35 !important;
+  }
+  .settings-hub :is(.settings-hub-copy strong,.config-card h3,.form-field label) { color: var(--cfg-ink) !important; }
+  .settings-hub :is(.settings-hub-copy small,.config-card > p:not(.error)) { color: var(--cfg-muted) !important; }
+  .settings-hub .config-card > h3 { font-size: 1.0625rem !important; line-height: 1.35 !important; }
+  .settings-hub .config-card > p { font-size: .875rem !important; line-height: 1.55 !important; }
+  .settings-hub :is(.settings-hub-icon,.settings-hub-arrow,.settings-hub-back) { color: var(--cfg-accent) !important; }
+  .settings-hub .settings-hub-back { background: var(--cfg-tonal) !important; }
+  .settings-hub :is(input:not([type=checkbox],[type=radio],[type=file]),select,textarea) {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    border: 1px solid var(--cfg-outline) !important;
+    border-radius: 12px !important;
+    background-color: var(--cfg-field) !important;
+    color: var(--cfg-ink) !important;
+    min-height: 46px !important;
+    font-size: 1rem !important;
+  }
+  .settings-hub :is(input,textarea)::placeholder { color: var(--cfg-muted) !important; }
+  .settings-hub .settings-hub-jump select {
+    max-width: min(100%,310px) !important;
+    font-size: .875rem !important;
+    padding: 8px 12px;
+  }
+  .settings-hub .config-card .btn { min-height: 44px !important; }
+  .settings-hub .config-card .ops-detail-actions { position: static !important; }
+  @media (hover:hover) and (pointer:fine) {
+    .settings-hub .settings-hub-button:hover {
+      border-color: var(--cfg-accent) !important;
+      box-shadow: 0 8px 24px rgb(17 57 108 / 11%) !important;
+    }
+    .settings-hub .settings-hub-back:hover { text-decoration: underline; }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    .settings-hub .settings-hub-button {
+      transition: border-color .2s,box-shadow .24s,background-color .2s !important;
+    }
+    .settings-hub :is(.settings-hub-arrow,.settings-hub-icon) {
+      transition: transform .26s var(--cfg-ease),border-radius .26s var(--cfg-ease) !important;
+    }
+    @media (hover:hover) and (pointer:fine) {
+      .settings-hub-button:hover .settings-hub-arrow { transform: translateX(3px); }
+      .settings-hub-button:hover .settings-hub-icon { border-radius: 50%; }
+    }
+    .settings-hub-button:active .settings-hub-icon { transform: scale(.92); }
+  }
+}
+@container settings (max-width: 900px) {
+  .settings-hub-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container settings (max-width: 680px) {
+  .settings-hub-section { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .settings-hub-jump select { width: 100%; }
+  .settings-hub-grid { grid-template-columns: minmax(0,1fr); gap: 10px; margin-top: 16px; }
+  .settings-hub .settings-hub-button { grid-template-columns: auto minmax(0,1fr) auto; gap: 12px; }
+  .settings-hub-icon { width: 42px; height: 42px; border-radius: 14px; }
+  .settings-hub-copy { grid-column: auto; grid-row: auto; align-self: center; }
+  .settings-hub-copy strong { font-size: 1rem; }
+  .settings-hub-copy small { font-size: .8125rem; margin-top: 4px; }
+}
+@container settings (max-width: 340px) {
+  .settings-hub .settings-hub-button { gap: 9px; }
+  .settings-hub-icon { width: 34px; height: 34px; border-radius: 12px; }
+  .settings-hub-icon svg { width: 21px; }
+}

@@ -1,3 +1,7 @@
 *.zip filter=lfs diff=lfs merge=lfs -text
 *.apk filter=lfs diff=lfs merge=lfs -text
 /gradlew text eol=lf
+site/interface-motion.js text eol=lf
+site/gestor/*.css text eol=lf
+site/gestor/*.js text eol=lf
+site/gestor/index.html text eol=lf

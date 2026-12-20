@@ -48,6 +48,18 @@ assert.equal(d.querySelectorAll('dialog').length,1,'uma falha de cópia deve man
 assert.doesNotMatch(d.querySelector('dialog').textContent,/já foi copiada/);
 submit(d.querySelector('dialog form'));await until(()=>!d.querySelector('dialog'),'fechar credenciais');
 const card=()=>[...d.querySelectorAll('.company')].find(c=>c.textContent.includes('empresa-teste'));
+const search=d.querySelector('#company-search'),status=d.querySelector('#company-status');
+search.value='EMPRESA-TESTE';search.dispatchEvent(new w.Event('input'));
+assert.equal(d.querySelectorAll('.company:not([hidden])').length,1);
+assert.equal(card().hidden,false);
+status.value='archived';status.dispatchEvent(new w.Event('change'));
+assert.equal(d.querySelectorAll('.company:not([hidden])').length,0);
+button(d,'Limpar filtros').click();
+assert.equal(d.querySelectorAll('.company:not([hidden])').length,2);
+const toggle=card().querySelector('button[aria-controls]');
+assert.equal(toggle.getAttribute('aria-expanded'),'false');
+toggle.click();
+assert.equal(toggle.getAttribute('aria-expanded'),'true');
 button(card(),'Renomear').click();await until(()=>d.querySelector('dialog[open]'),'renomear');
 d.querySelector('dialog [name=name]').value='Empresa atualizada';submit(d.querySelector('dialog form'));
 await until(()=>card()?.querySelector('h2')?.textContent==='Empresa atualizada','empresa renomeada');
