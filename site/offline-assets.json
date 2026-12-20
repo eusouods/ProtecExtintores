@@ -115,6 +115,12 @@
     "pix-provider-wizard.css",
     "pix-provider-wizard.css?v=settings-1",
     "pix-provider-wizard.mjs",
-    "pix-provider-wizard.mjs?v=settings-1"
+    "pix-provider-wizard.mjs?v=settings-1",
+    "registration-material.css?v=sales-3",
+    "theme-system.css?v=protec-theme-motion-4",
+    "theme-system.js?v=protec-theme-motion-4",
+    "offline-services.mjs?v=online-84",
+    "operations-ui.mjs?v=protec-interface-82&rev=modal-surface-1",
+    "operations-ui.css?v=protec-interface-82&rev=modal-surface-1"
   ]
 }

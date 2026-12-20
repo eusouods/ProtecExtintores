@@ -256,10 +256,45 @@ try {
     const themed=await registrationLayout();
     assert.ok(themed.surface===themed.body||themed.body==='rgba(0, 0, 0, 0)', `Superfícies inconsistentes no tema ${theme}`);
     assert.ok(themed.steps.every(color=>color==='rgba(0, 0, 0, 0)'), `A etapa não deve ter um bloco de fundo branco no tema ${theme}`);
+    for (const viewport of [{width:390,height:844,mobile:true},{width:1440,height:900,mobile:false}]) {
+      await send('Emulation.setDeviceMetricsOverride',{...viewport,deviceScaleFactor:1});
+      const details=await evaluate(()=>{
+        const form=document.querySelector('.maintenance-registration-form');
+        const plain=['.team-equipment-section','.registration-complementary','.registration-line','.registration-sale-line'];
+        return {
+          plain:plain.flatMap(selector=>[...form.querySelectorAll(selector)].map(element=>({selector,color:getComputedStyle(element).backgroundColor}))),
+          cards:[...form.querySelectorAll('.registration-choice-card,.registration-price,.registration-additional-services')].map(element=>({name:element.className,radius:parseFloat(getComputedStyle(element).borderRadius)}))
+        };
+      });
+      assert.ok(details.plain.length>0,'Os blocos internos do cadastro devem existir');
+      assert.ok(details.plain.every(item=>item.color==='rgba(0, 0, 0, 0)'),`Bloco interno retangular em ${theme}/${viewport.width}: ${JSON.stringify(details.plain)}`);
+      assert.ok(details.cards.every(item=>item.radius>0),`Cartões destacados devem manter cantos arredondados: ${JSON.stringify(details.cards)}`);
+    }
   }
   await evaluate(theme=>{document.documentElement.dataset.theme=theme},originalTheme);
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await evaluate(() => closeModal());
+  await evaluate(() => window.openServiceDetails('s1'));
+  await until(() => show('.ops-order-detail'), 'Detalhes da ordem não abriram');
+  for (const theme of ['light','dark']) {
+    await evaluate(theme=>{document.documentElement.dataset.theme=theme},theme);
+    for (const viewport of [{width:390,height:844,mobile:true},{width:1440,height:900,mobile:false}]) {
+      await send('Emulation.setDeviceMetricsOverride',{...viewport,deviceScaleFactor:1});
+      for (const pane of ['summary','equipment','finance','history']) {
+        await click(`[data-ops-section="${pane}"]`);
+        const details=await evaluate(pane=>{
+          const node=document.querySelector(`[data-ops-pane="${pane}"]`);
+          const rect=node.getBoundingClientRect();
+          return {visible:node.getClientRects().length>0,color:getComputedStyle(node).backgroundColor,left:rect.left,right:rect.right,width:innerWidth};
+        },pane);
+        assert.ok(details.visible,`Aba ${pane} não aparece`);
+        assert.equal(details.color,'rgba(0, 0, 0, 0)',`Aba ${pane} apresenta bloco sólido em ${theme}: ${JSON.stringify(details)}`);
+        assert.ok(details.left>=-1&&details.right<=details.width+1,`Aba ${pane} transborda em ${viewport.width}px`);
+      }
+    }
+  }
+  await evaluate(theme=>{document.documentElement.dataset.theme=theme;closeModal()},originalTheme);
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await evaluate(() => go('settings'));
   await until(() => show('[data-settings-hub]'), 'Áreas de configuração não apareceram');
   const sections = await evaluate(() => [...document.querySelectorAll('[data-settings-open]')].map(button => button.dataset.settingsOpen));

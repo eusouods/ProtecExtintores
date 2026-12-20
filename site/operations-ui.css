@@ -413,3 +413,14 @@ html:root body .registration-step .team-contact-grid{grid-template-columns:1fr!i
 html:root body .registration-step [data-customer-owner-note]{margin:0;font-size:13px}
 @media(max-width:760px){html:root body #modalRoot .registration-step-nav button{font-size:11px!important;line-height:1.35!important;min-width:0!important;white-space:normal!important;overflow-wrap:anywhere!important;padding:8px 2px!important}html:root body .registration-step-nav{gap:3px!important}}
 }
+/* As abas são áreas de conteúdo, não cartões brancos. Mantém os cartões
+   internos (resumo e evidências) visíveis e com as superfícies do tema. */
+@layer protecNeutral {
+  html:root body #modalRoot .ops-detail-modal .ops-order-detail > section[data-ops-pane],
+  html:root body #modalRoot .ops-detail-modal .ops-evidence-grid > section {
+    background: transparent !important;
+  }
+  html:root body #modalRoot .ops-detail-modal .ops-evidence-grid > section > .ops-evidence {
+    background: var(--ui-raised) !important;
+  }
+}

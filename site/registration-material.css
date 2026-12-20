@@ -83,4 +83,25 @@ html:root:not(#registration-a):not(#registration-b) body #modalRoot .maintenance
     background: transparent !important;
     box-shadow: none !important;
   }
+  /* Estas seções apenas organizam campos: não são cartões independentes. */
+  html:root body #modalRoot .maintenance-registration-form :is(
+    section.team-equipment-section,
+    section.registration-complementary,
+    section.registration-line,
+    section.registration-sale-line,
+    section.registration-complement-line
+  ) {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  /* Cartões reais mantêm uma superfície suave e borda arredondada no tema atual. */
+  html:root body #modalRoot .maintenance-registration-form :is(
+    section.registration-additional-services,
+    section.registration-optional,
+    section.registration-price
+  ) {
+    background: var(--ui-raised) !important;
+    border-color: var(--ui-border) !important;
+    border-radius: 16px !important;
+  }
 }
