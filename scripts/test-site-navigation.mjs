@@ -261,11 +261,63 @@ try {
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await evaluate(() => closeModal());
   await evaluate(() => go('settings'));
+  await until(() => show('[data-settings-hub]'), 'Áreas de configuração não apareceram');
+  const sections = await evaluate(() => [...document.querySelectorAll('[data-settings-open]')].map(button => button.dataset.settingsOpen));
+  assert.ok(sections.includes('fiscal') && sections.length >= 3, 'As configurações devem estar organizadas por área');
+  assert.equal(new Set(sections).size, sections.length, 'Cada área deve aparecer uma única vez');
+  for (const section of sections) {
+    await click(`[data-settings-open="${section}"]`);
+    assert.equal(await show(`[data-settings-section="${section}"]:not([hidden])`), true, `A área ${section} não abriu`);
+    assert.equal(await evaluate(() => document.querySelectorAll('[data-settings-section]:not([hidden])').length), 1, 'Somente a área escolhida deve ficar aberta');
+    await click(`[data-settings-section="${section}"] .settings-hub-back`);
+    assert.equal(await show(`[data-settings-open="${section}"]`), true, `Não retornou da área ${section}`);
+  }
+  for (const viewport of [{width:320,height:640,mobile:true},{width:1440,height:900,mobile:false}]) {
+    await send('Emulation.setDeviceMetricsOverride',{...viewport,deviceScaleFactor:1});
+    for (const theme of ['light','dark']) {
+      await evaluate(theme=>{document.documentElement.dataset.theme=theme},theme);
+      await evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      const bounds=await evaluate(()=>[...document.querySelectorAll('[data-settings-open]')].map(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width}}));
+      assert.ok(bounds.every(rect=>rect.width>0&&rect.left>=-1&&rect.right<=viewport.width+1), `Botões de configurações fora da tela (${viewport.width}, ${theme}): ${JSON.stringify(bounds)}`);
+      assert.equal(await evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`Configurações excedem a largura (${viewport.width}, ${theme})`);
+    }
+  }
+  await evaluate(theme=>{document.documentElement.dataset.theme=theme},originalTheme);
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+  await click('[data-settings-open="fiscal"]');
   await until(() => show('[data-fiscal-wizard]'), 'Preparação fiscal não apareceu nas configurações');
   assert.equal(await evaluate(()=>document.querySelectorAll('[data-fiscal-wizard] .fiscal-progress li').length),4);
+  await evaluate(()=>{const input=document.querySelector('[data-fiscal-wizard] [name=legalName]');input.value='Empresa de teste';input.dispatchEvent(new Event('input',{bubbles:true}));});
   await click('[data-fiscal-wizard] [data-fiscal-next]');
   assert.match(await evaluate(()=>document.querySelector('[data-fiscal-wizard] .fiscal-step-label').textContent),/Etapa 2 de 4/);
+  await click('[data-fiscal-wizard] [data-fiscal-back]');
+  assert.equal(await evaluate(()=>document.querySelector('[data-fiscal-wizard] [name=legalName]').value),'Empresa de teste','Voltar deve preservar os dados');
+  await click('[data-settings-section="fiscal"] .settings-hub-back');
+  await click('[data-settings-open="fiscal"]');
+  assert.equal(await evaluate(()=>document.querySelector('[data-fiscal-wizard] [name=legalName]').value),'Empresa de teste','Alternar entre áreas deve preservar o formulário');
   assert.equal(await evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Preparação fiscal deve caber no celular');
+  await click('[data-settings-section="fiscal"] .settings-hub-back');
+  await click('[data-settings-open="pagamentos"]');
+  await until(() => show('#pixProviderForm[data-pix-wizard="ready"] .pix-wizard-indicator'), 'Etapas do Pix não apareceram');
+  await evaluate(()=>{
+    const form=document.querySelector('#pixProviderForm');
+    form.elements.providerName.value='Provedor de teste';
+    form.elements.apiBaseUrl.value='https://example.test/api';
+    form.elements.tokenUrl.value='https://example.test/token';
+  });
+  await click('#pixProviderForm .pix-wizard-actions button:nth-child(2)');
+  assert.match(await evaluate(()=>document.querySelector('#pixProviderForm .pix-wizard-indicator').textContent),/Etapa 2 de 3/);
+  await evaluate(()=>{document.querySelector('#pixProviderForm').elements.clientId.value='teste-local';});
+  await click('#pixProviderForm .pix-wizard-actions button:nth-child(1)');
+  assert.equal(await evaluate(()=>document.querySelector('#pixProviderForm').elements.providerName.value),'Provedor de teste','Voltar deve preservar os dados do Pix');
+  await click('#pixProviderForm .pix-wizard-actions button:nth-child(2)');
+  assert.equal(await evaluate(()=>document.querySelector('#pixProviderForm').elements.clientId.value),'teste-local','O identificador deve continuar preenchido');
+  for (const theme of ['light','dark']) {
+    await evaluate(theme=>{document.documentElement.dataset.theme=theme},theme);
+    await evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.equal(await evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`O passo do Pix deve caber no celular (${theme})`);
+  }
+  await evaluate(theme=>{document.documentElement.dataset.theme=theme},originalTheme);
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   const reduced = await evaluate(async () => {
     go('services');

@@ -1,0 +1,11 @@
+.settings-hub [hidden]{display:none!important}
+.settings-hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px;margin-top:24px}
+.settings-hub-button{display:flex;align-items:center;gap:16px;width:100%;min-height:112px;padding:20px;text-align:left;color:var(--ui-text,#20374a);background:var(--ui-panel,#f9fcff);border:1px solid var(--ui-border,#c5d8e6);border-radius:20px;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.settings-hub-button:hover{transform:translateY(-2px);border-color:var(--ui-action,#226b99);box-shadow:0 8px 24px rgb(22 49 84 / 10%)}
+.settings-hub-button:focus-visible,.settings-hub-back:focus-visible{outline:3px solid var(--ui-action,#226b99);outline-offset:3px}
+.settings-hub-button strong,.settings-hub-button small{display:block}.settings-hub-button strong{font-size:1rem}.settings-hub-button small{margin-top:6px;color:var(--ui-muted,#526b80);font-size:.82rem;line-height:1.4}
+.settings-hub-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:14px;background:var(--ui-raised,#dce9f3);color:var(--ui-action,#226b99);font-size:1.3rem}
+.settings-hub-arrow{margin-left:auto;color:var(--ui-action,#226b99);font-size:1.25rem}
+.settings-hub-section{margin-top:16px}.settings-hub-section>h2{font-size:1.4rem;margin:18px 0}.settings-hub-back{border:0;background:transparent;color:var(--ui-action,#226b99);padding:8px 0;cursor:pointer;font:inherit;font-weight:600}
+.settings-hub-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:16px;align-items:start}.settings-hub-cards>.fiscal-wizard{grid-column:1/-1}
+@media(prefers-reduced-motion:reduce){.settings-hub-button{transition:none}}

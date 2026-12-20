@@ -1,0 +1,4 @@
+.pix-wizard-indicator { color: var(--ui-muted, #526b80); font-size: .875rem; font-weight: 600; margin: 1rem 0; }
+.pix-wizard-step { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: .75rem; grid-column: 1 / -1; }
+.pix-wizard-step[hidden], .pix-wizard-actions [hidden] { display: none !important; }
+.pix-wizard-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }

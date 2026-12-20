@@ -107,6 +107,14 @@
     "theme-system.css?v=protec-interface-82",
     "theme-system.js?v=protec-interface-82",
     "workshop-rules.mjs?v=protec-interface-82",
-    "workshop-ui.mjs?v=protec-interface-82"
+    "workshop-ui.mjs?v=protec-interface-82",
+    "settings-hub.css",
+    "settings-hub.css?v=settings-1",
+    "settings-hub.mjs",
+    "settings-hub.mjs?v=settings-1",
+    "pix-provider-wizard.css",
+    "pix-provider-wizard.css?v=settings-1",
+    "pix-provider-wizard.mjs",
+    "pix-provider-wizard.mjs?v=settings-1"
   ]
 }
