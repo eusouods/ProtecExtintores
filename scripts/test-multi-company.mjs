@@ -128,6 +128,22 @@ async function saveClient(path, token, clientName, withImage) {
 }
 const names = async (path, token) => { const s = await must(call(path + '/api/admin/state', { token })); return ((s.state || s).clients || []).map(c => c.name); };
 const stateOf = async (path, token) => { const s = await must(call(path + '/api/admin/state', { token })); return s.state || s; };
+await test('Preparação fiscal: persiste por empresa sem exposição pública e respeita concorrência', async () => {
+  const before = await stateOf('/t/empresa-b', tokenB);
+  const changed = structuredClone(before);
+  changed.settings.fiscalSetup = { legalName:'Empresa Teste', taxId:'12345678000190', city:'Recife', uf:'PE', municipalRegistration:'42', taxRegime:'simples', documentType:'servico', serviceCode:'01.01', issuerMode:'nacional' };
+  const saved = await must(call('/t/empresa-b/api/admin/state', {method:'PUT',token:tokenB,body:changed}));
+  assert.deepEqual(saved.state.settings.fiscalSetup, changed.settings.fiscalSetup);
+  assert.equal((await stateOf('/t/empresa-b', tokenB)).settings.fiscalSetup.city, 'Recife');
+  assert.equal((await stateOf('/t/empresa-c', tokenC)).settings.fiscalSetup, undefined);
+  assert.equal((await stateOf('', baseToken)).settings.fiscalSetup, undefined);
+  const publicData = await must(call('/t/empresa-b/api/public'));
+  assert.equal(publicData.settings.fiscalSetup, undefined);
+  const stale = await call('/t/empresa-b/api/admin/state', {method:'PUT',token:tokenB,body:before});
+  assert.ok([400,409].includes(stale.status), 'edição antiga não deve substituir configuração atual: '+JSON.stringify(stale));
+  assert.equal((await stateOf('/t/empresa-b', tokenB)).settings.fiscalSetup.city, 'Recife');
+  await denied(call('/t/empresa-b/api/admin/state', {method:'PUT',token:tokenC,body:changed}));
+});
 await test('Dados: cada empresa vê só os próprios clientes e o próprio nome', async () => {
   await saveClient('', baseToken, 'Cliente da Principal', true);
   await saveClient('/t/empresa-b', tokenB, 'Cliente da B', true);

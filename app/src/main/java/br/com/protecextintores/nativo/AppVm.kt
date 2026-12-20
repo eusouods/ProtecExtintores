@@ -628,7 +628,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         if (busy || portalRole != "admin" || Store.token.isEmpty()) return
         val original = originalState.optJSONObject("settings") ?: JSONObject()
         val allowed = setOf("company", "logo", "logoIdentity", "pixKey", "pixCity", "stages", "stageFlow", "shopEnabled",
-            "servicesEnabled", "registrationComplements")
+            "servicesEnabled", "registrationComplements", "fiscalSetup")
         val changes = JSONArray()
         for (key in fields.keys()) {
             if (key !in allowed) return

@@ -33,6 +33,7 @@ jobs:
           node scripts/test-pages-master.mjs
           node scripts/release-offline.mjs
           node scripts/test-service-rules.mjs
+          node scripts/test-fiscal-setup.mjs
           node scripts/test-offline-rules.mjs
           node scripts/test-equipment-registry.mjs
           node scripts/test-backup-retention.mjs

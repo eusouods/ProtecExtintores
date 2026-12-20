@@ -1,5 +1,5 @@
 {
-  "version": 100,
+  "version": 101,
   "assets": [
     "app-features.js",
     "brand-migration.js",
@@ -10,6 +10,9 @@
     "equipment-records.mjs",
     "equipment-registry.mjs",
     "extintor-original.svg",
+    "fiscal-setup.mjs",
+    "fiscal-wizard.css",
+    "fiscal-wizard.mjs",
     "frost-glass.css",
     "gestor/gestor.css",
     "gestor/gestor.js",
@@ -65,6 +68,9 @@
     "data-tools.mjs?v=protec-interface-82",
     "equipment-records.mjs?v=protec-interface-82",
     "equipment-registry.mjs?v=protec-interface-82",
+    "fiscal-setup.mjs?v=protec-interface-82",
+    "fiscal-wizard.css?v=protec-interface-82",
+    "fiscal-wizard.mjs?v=protec-interface-82",
     "frost-glass.css?v=protec-interface-82",
     "gestor/gestor.css?v=protec-interface-82",
     "gestor/gestor.js?v=protec-interface-82",

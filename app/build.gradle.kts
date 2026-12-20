@@ -12,8 +12,8 @@ android {
         applicationId = "br.com.protecextintores.nativo"
         minSdk = 26
         targetSdk = 35
-        versionCode = 24
-        versionName = "2.9.11"
+        versionCode = 25
+        versionName = "2.9.12"
     }
 
     // A chave de distribuição é injetada pelo CI/Gradle; nunca a versione no Git.

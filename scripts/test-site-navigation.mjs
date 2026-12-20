@@ -232,7 +232,8 @@ try {
     return { x:rect.x,y:rect.y,width:rect.width,height:rect.height,viewportWidth:innerWidth,viewportHeight:innerHeight,
       columns:getComputedStyle(nav).gridTemplateColumns.split(' ').length, buttons:buttons.length,
       inside:buttons.every(button=>button.left>=rect.left-1&&button.right<=rect.right+1),
-      surface:getComputedStyle(modal).backgroundColor,body:getComputedStyle(modal.querySelector('.modal-body')).backgroundColor };
+      surface:getComputedStyle(modal).backgroundColor,body:getComputedStyle(modal.querySelector('.modal-body')).backgroundColor,
+      steps:[...modal.querySelectorAll('section.registration-step')].map(step=>getComputedStyle(step).backgroundColor) };
   });
   await until(()=>evaluate(()=>Boolean(document.querySelector('link[href*="registration-material.css"]')?.sheet)), 'Estilos do cadastro não carregaram');
   await until(()=>evaluate(()=>document.querySelector('.maintenance-registration-form').getAnimations().every(animation=>animation.playState!=='running')), 'Animação do cadastro não terminou');
@@ -254,10 +255,17 @@ try {
     await evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const themed=await registrationLayout();
     assert.ok(themed.surface===themed.body||themed.body==='rgba(0, 0, 0, 0)', `Superfícies inconsistentes no tema ${theme}`);
+    assert.ok(themed.steps.every(color=>color==='rgba(0, 0, 0, 0)'), `A etapa não deve ter um bloco de fundo branco no tema ${theme}`);
   }
   await evaluate(theme=>{document.documentElement.dataset.theme=theme},originalTheme);
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await evaluate(() => closeModal());
+  await evaluate(() => go('settings'));
+  await until(() => show('[data-fiscal-wizard]'), 'Preparação fiscal não apareceu nas configurações');
+  assert.equal(await evaluate(()=>document.querySelectorAll('[data-fiscal-wizard] .fiscal-progress li').length),4);
+  await click('[data-fiscal-wizard] [data-fiscal-next]');
+  assert.match(await evaluate(()=>document.querySelector('[data-fiscal-wizard] .fiscal-step-label').textContent),/Etapa 2 de 4/);
+  assert.equal(await evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'Preparação fiscal deve caber no celular');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   const reduced = await evaluate(async () => {
     go('services');

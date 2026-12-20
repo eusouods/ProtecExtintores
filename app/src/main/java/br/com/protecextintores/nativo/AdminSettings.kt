@@ -49,6 +49,7 @@ private enum class SettingsSection(val title: String, val icon: PanelIcon) {
     Stages("Etapas do serviço", PanelIcon.List),
     StaffFlow("Avanço pelo funcionário", PanelIcon.Wrench),
     Complements("Serviços complementares", PanelIcon.Plus),
+    Fiscal("Preparação fiscal", PanelIcon.List),
     Pix("Pagamento via Pix", PanelIcon.Wallet),
     PixProvider("Verificação automática de Pix", PanelIcon.Wallet),
     Access("Privacidade e acesso", PanelIcon.Shield)
@@ -64,7 +65,7 @@ internal fun AdminSettings(vm: AppVm, state: JSONObject, openTypes: () -> Unit, 
     PanelList {
         item { PanelIntro("", "Configurações", "Preferências da empresa e do painel.") }
         item {
-            val first = listOf(SettingsSection.Company, SettingsSection.Stages, SettingsSection.Pix, SettingsSection.Access)
+            val first = listOf(SettingsSection.Company, SettingsSection.Fiscal, SettingsSection.Stages, SettingsSection.Pix, SettingsSection.Access)
             val sections = first + SettingsSection.entries.filterNot { it in first }
             val colors = MaterialTheme.colorScheme
             Surface(shape = MaterialTheme.shapes.large, color = colors.surface, border = BorderStroke(1.dp, colors.outline)) {
@@ -92,6 +93,7 @@ internal fun AdminSettings(vm: AppVm, state: JSONObject, openTypes: () -> Unit, 
     val save: (JSONObject) -> Unit = { fields -> vm.saveAdminSettings(edit.state, fields, close) }
     when (edit.section) {
         SettingsSection.Company -> CompanySettings(settings, vm.busy, close, save)
+        SettingsSection.Fiscal -> FiscalSetup(settings, vm.busy, close, save)
         SettingsSection.StaffFlow -> StaffFlowSettings(settings, vm.busy, close, save)
         SettingsSection.Complements -> AdminComplementSettings(settings, vm.busy, close, save)
         SettingsSection.PixProvider -> AdminPixProvider(vm, close)
