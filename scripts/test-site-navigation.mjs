@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
-import { extname, join, resolve, sep } from 'node:path';
+import { extname, resolve, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const root = resolve(import.meta.dirname, '../site');
@@ -18,9 +17,8 @@ const server = createServer(async (request, response) => {
     response.writeHead(200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream' }).end(content);
   } catch { response.writeHead(404).end(); }
 });
-const profilePrefix = join(resolve(tmpdir()), 'protec-nav-');
-const profile = await mkdtemp(profilePrefix);
-let browser, socket;
+const {chromium} = createRequire(new URL('../api-cloudflare/package.json',import.meta.url))('playwright-core');
+let browser;
 
 async function until(check, description) {
   for (let attempt = 0; attempt < 80; attempt++) {
@@ -51,29 +49,10 @@ try {
   const url = `http://127.0.0.1:${server.address().port}/index.html`;
   const chrome = process.env.PROTEC_TEST_CHROME || (process.platform === 'win32'
     ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : 'google-chrome');
-  browser = spawn(chrome, ['--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
-  let browserError = '';
-  browser.stderr.on('data', chunk => { browserError = (browserError + chunk.toString()).slice(-4000); });
-  await once(browser, 'spawn');
-  let port = '';
-  for (let attempt = 0; attempt < 300 && !port; attempt++) {
-    port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '')).split(/\r?\n/)[0];
-    if (!port && browser.exitCode !== null) throw new Error('Chrome encerrou antes de iniciar: ' + browserError);
-    if (!port) await delay(100);
-  }
-  assert.ok(port, 'Chrome não abriu sua porta local em 30 segundos. ' + browserError);
-  const targets = await fetch(`http://127.0.0.1:${port}/json/list`).then(result => result.json());
-  socket = new WebSocket(targets.find(target => target.type === 'page').webSocketDebuggerUrl);
-  await once(socket, 'open', { signal: AbortSignal.timeout(10000) });
-  let id = 0;
-  const calls = new Map();
-  socket.addEventListener('message', event => { const message = JSON.parse(event.data); calls.get(message.id)?.(message); calls.delete(message.id); });
-  async function send(method, params = {}) {
-    const next = ++id;
-    const response = await new Promise(done => { calls.set(next, done); socket.send(JSON.stringify({ id: next, method, params })); });
-    assert.ok(!response.error, JSON.stringify(response.error));
-    return response.result;
-  }
+  browser = await chromium.launch({executablePath:chrome, headless:true, args:['--disable-background-networking','--disable-extensions']});
+  const page = await browser.newPage({viewport:null});
+  const session = await page.context().newCDPSession(page);
+  const send = (method, params = {}) => session.send(method, params);
   async function evaluate(fn, ...args) {
     const response = await send('Runtime.evaluate', { expression: `(${fn})(...${JSON.stringify(args)})`, returnByValue: true, awaitPromise: true });
     if (response.exceptionDetails) throw Error(response.exceptionDetails.exception?.description || response.exceptionDetails.text);
@@ -529,12 +508,6 @@ try {
   }
   console.log('Site no navegador: navegação, agrupamentos, CSV, contadores, entrada dos cartões e movimento reduzido conferidos.');
 } finally {
-  socket?.close();
-  if (browser?.pid) {
-    const exited = once(browser, 'exit').catch(() => {});
-    browser.kill();
-    await Promise.race([exited, delay(1000)]);
-  }
+  await browser?.close();
   server.close();
-  if (resolve(profile).startsWith(profilePrefix)) await rm(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 250 }).catch(() => {});
 }

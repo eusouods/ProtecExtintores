@@ -1,3 +1,5 @@
+import {readFileSync as loadFixture} from 'node:fs';
+const videoSample=loadFixture(new URL('./lib/sample.webm',import.meta.url));
 // Dependências de teste instaladas por npm ci --prefix api-cloudflare.
 // Use PROTEC_TEST_CHROME para indicar um executável Chromium já instalado.
 // Todo o tráfego da página fica no teste, com D1 e R2 em memória.
@@ -143,16 +145,9 @@ try{
  assert.match(await page.locator('.wiz-video').innerText(),/QA-2/);
  assert.equal(await page.locator('[data-wiz-video]').getAttribute('data-wiz-video'),'1|'+part);
  async function recordVideo(){
-  await page.locator('[data-wiz-video]').evaluate(async input=>{
-   const canvas=document.createElement('canvas');canvas.width=64;canvas.height=48;
-   const stream=canvas.captureStream(10),chunks=[],writer=new MediaRecorder(stream,{mimeType:'video/webm'});
-   const done=new Promise(resolve=>writer.onstop=resolve);writer.ondataavailable=e=>chunks.push(e.data);
-   writer.start();
-   for(let k=1;k<=6;k++){canvas.getContext('2d').fillRect(k*5,0,2,40);await new Promise(r=>setTimeout(r,120))}
-   writer.stop();await done;stream.getTracks().forEach(track=>track.stop());
-   const transfer=new DataTransfer();
-   transfer.items.add(new File(chunks,'teste.webm',{type:'video/webm'}));input.files=transfer.files;
-   input.dispatchEvent(new Event('change',{bubbles:true}));
+  // Clipe WebM de 1 s com dois fundos lisos. Não depende da captura de tela do navegador.
+  await page.locator('[data-wiz-video]').setInputFiles({
+   name:'teste.webm',mimeType:'video/webm',buffer:videoSample
   });
   await page.locator('[data-wiz-vstate]').filter({hasText:'Vídeo guardado'}).waitFor({timeout:17500})
    .catch(async error=>{throw Error((await page.locator('.wiz-video').innerText())+' '+errors.join(' ')+' '+error.message)});
