@@ -1,5 +1,5 @@
-import { equipmentCode, equipmentRegistry } from './equipment-registry.mjs?v=protec-interface-82';
-import { registrationCatalog } from './service-rules.mjs?v=protec-interface-82';
+import { equipmentCode, equipmentRegistry } from './equipment-registry.mjs?v=protec-interface-106';
+import { registrationCatalog } from './service-rules.mjs?v=protec-interface-106';
 
 const esc = value => window.protecRecords.escape(value ?? '');
 const button = (label, action, id = '') =>

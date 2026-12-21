@@ -1,12 +1,12 @@
-import {paintingField,powderFields,powderPayload} from './workshop-ui.mjs?v=protec-interface-82';
-import {equipmentGroups,powderCapacity} from './workshop-rules.mjs?v=protec-interface-82';
-import './service-management.mjs?v=protec-interface-82';
-import {openOrderDetail,enhanceRegistrationSteps} from './operations-ui.mjs?v=protec-interface-82&rev=motion-1';
-import {vault,nativeCall} from './offline-vault.mjs?v=protec-interface-82';
-import {applyOperation,replayLocal,isPaused,adminChanges,applyAdminChanges,stageFlow} from './offline-rules.mjs?v=protec-interface-82';
-import {PART_NAMES,completed,cancelled,applyAdminOperation,finalizeAdminOrder,updateAdminOrder,preserveAndCapture,registrationCatalog,registrationQuote,normalizeRegistration,SALE_CONDITIONS,complementDefinitions,validateComplementSettings,registrationContacts,registrationCapacityAllowed,localDay,employeeCreatedService,employeeServiceView} from './service-rules.mjs?v=protec-interface-82';
+import {paintingField,powderFields,powderPayload} from './workshop-ui.mjs?v=protec-interface-106';
+import {equipmentGroups,powderCapacity} from './workshop-rules.mjs?v=protec-interface-106';
+import './service-management.mjs?v=protec-interface-106';
+import {openOrderDetail,enhanceRegistrationSteps} from './operations-ui.mjs?v=protec-interface-106&rev=motion-1';
+import {vault,nativeCall} from './offline-vault.mjs?v=protec-interface-106';
+import {applyOperation,replayLocal,isPaused,adminChanges,applyAdminChanges,stageFlow} from './offline-rules.mjs?v=protec-interface-106';
+import {PART_NAMES,completed,cancelled,applyAdminOperation,finalizeAdminOrder,updateAdminOrder,preserveAndCapture,registrationCatalog,registrationQuote,normalizeRegistration,SALE_CONDITIONS,complementDefinitions,validateComplementSettings,registrationContacts,registrationCapacityAllowed,localDay,employeeCreatedService,employeeServiceView} from './service-rules.mjs?v=protec-interface-106';
 
-const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./offline-services.css?v=protec-interface-82',import.meta.url);document.head.append(css);
+const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./offline-services.css?v=protec-interface-106',import.meta.url);document.head.append(css);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tokenKey='protecextintores_session',roleKey='protecextintores_role';
 const base=String(window.API_BASE_URL || (typeof API_BASE_URL!=='undefined'?API_BASE_URL:''));
@@ -16,7 +16,7 @@ let preparationIssue=null,registrationOpening=null,adminApiUnavailable=false,adm
 let profile=null,ops=[],results={},services=[],active='',preparing=null,syncing=false,renderTimer,tab='active',employeeScope='own',query='',historyMonth='',locked=false,offline=false,needsLogin=false,serial=Promise.resolve(),lastStamp=0,submissionBasis=null,accountToken='',nativeSyncing=false,nativeKind='',upload=null,nativeTransfer=null,lastSyncAt='';
 const names={powder:'Consumo de pó', 'ownership-request':'Envio à administração',claim:'Aceite de serviço',create:'Nova ordem',technical:'Peças e observações',painting:'Pintura',stage:'Etapa',pause:'Pausa',resume:'Retomada',media:'Vídeo de peça',complete:'Conclusão da execução'};
 function summary(op){const p=op.payload || {};return `<dl>${[['Cliente',p.clientName],['Serviço',p.serviceType],['Data',p.date],['Motivo',p.reason],['Etapa',p.status],['Observações',p.notes],['Pinturas',p.quantity],['Equipamento',Number.isInteger(p.itemIndex)?p.itemIndex+1:null],['Peças',p.parts?.join?.(', ') || (typeof p.parts==='string'?p.parts:'')],['Peça do vídeo',p.part],['Arquivo',p.name]].filter(([,v])=>v!==undefined&&v!==null&&v!=='').map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}${Array.isArray(p.items)?`<dt>Equipamentos</dt><dd>${p.items.map(i=>`${esc(i.type)} ${esc(i.kg)} × ${i.qty}`).join('<br>')}</dd>`:''}</dl>`}
-function basisFor(id){return{serviceId:id,accountKey:active,baseVersion:services.find(s=>s.id===id)?.syncVersion || '',previousId:ops.filter(o=>o.serviceId===id&&!results[o.id]?.ok&&!results[o.id]?.discarded).at(-1)?.id || ''}}
+function basisFor(id){return{serviceId:id,accountKey:active,dataEpoch:profile?.dataEpoch||'initial',baseVersion:services.find(s=>s.id===id)?.syncVersion || '',previousId:ops.filter(o=>o.serviceId===id&&!results[o.id]?.ok&&!results[o.id]?.discarded).at(-1)?.id || ''}}
 const statusOf=s=>cancelled(s)?'Cancelado':s.closed?'Revisado pelo administrador':s.localCompleted?'Concluído no aparelho':s.employeeCompletedAt?'Recebido · aguardando revisão':isPaused(s)?'Pausado':s.status || 'Solicitado';
 const opPrefix=()=>`op:${active}:`,resultKey=id=>`result:${active}:${id}`;
 const notify=message=>window.toast?.(message);
@@ -56,7 +56,7 @@ async function hydrate(){
   scheduleRender();
 }
 function allowed(){return (vault.native()||navigator.onLine)&&profile&&!locked&&accountToken===localStorage.getItem(tokenKey)&&(profile.offlineMode==='until-logout'||Date.now()<Date.parse(profile.offlineUntil))}
-function assertAllowed(){if(!allowed())throw Error(locked?'Desbloqueie o aparelho para continuar.':'O acesso offline venceu. Conecte-se e entre novamente; seus rascunhos estão preservados.')}
+function assertAllowed(){if(!vault.native()&&!navigator.onLine)throw Error('Conecte-se à internet para enviar pelo navegador. Seu rascunho continua neste aparelho.');if(!allowed())throw Error(locked?'Desbloqueie o aparelho para continuar.':'O acesso offline venceu. Conecte-se e entre novamente; seus rascunhos estão preservados.')}
 async function prepare(quiet=false){
   if(preparing){const data=await preparing;if(quiet)return data;return prepare(false)}
   preparing=(async()=>{
@@ -87,22 +87,31 @@ function renderAvailability(){
 }
 
 function teamValidationState(list){return {services:structuredClone(list),types:profile.types,settings:profile.settings,costCatalog:profile.costCatalog,registrationCatalog:profile.registrationCatalog,registrationContacts:profile.registrationContacts};}
-async function enqueue(kind,serviceId,payload,basis=null){basis ||= submissionBasis?.serviceId===serviceId?submissionBasis:null;const account=active;return withSerial(async()=>{
+async function enqueue(kind,serviceId,payload,basis=null,checkpoint=null){basis ||= submissionBasis?.serviceId===serviceId?submissionBasis:null;const account=active,token=localStorage.getItem(tokenKey);return withSerial(async()=>{
   if(!vault.native()&&!navigator.onLine)throw Error('Esta ação precisa de internet no navegador.');
   assertAllowed();await hydrate();
-  if(active!==account || basis?.accountKey&&basis.accountKey!==active)throw Error('A conta mudou. Reabra o registro na conta de origem.');
+  if(active!==account||token!==localStorage.getItem(tokenKey)||basis?.accountKey&&basis.accountKey!==active)throw Error('A conta mudou. Reabra o registro na conta de origem.');
+  if(basis?.dataEpoch&&basis.dataEpoch!==(profile.dataEpoch||'initial'))throw Object.assign(Error('A base foi restaurada. Confira os dados atuais desta ordem.'),{review:true});
   if(kind==='media'){const already=ops.find(o=>o.kind==='media'&&o.serviceId===serviceId&&o.payload.itemIndex===payload.itemIndex&&o.payload.part===payload.part&&o.payload.blobKey===payload.blobKey&&!results[o.id]?.discarded);if(already)return already;}
   const prior=ops.filter(o=>o.serviceId===serviceId&&!results[o.id]?.ok&&!results[o.id]?.discarded).at(-1);
   const current=services.find(s=>s.id===serviceId)||(profile.available||[]).find(s=>s.id===serviceId);
-  const op={dataEpoch:profile.dataEpoch||'initial',id:crypto.randomUUID(),accountKey:active,deviceId:await deviceId(),serviceId,kind,payload,createdAt:new Date(lastStamp=Math.max(Date.now(),lastStamp+1)).toISOString(),baseVersion:basis?.baseVersion ?? current?.syncVersion ?? '',...((prior?.id || basis?.previousId)?{previousId:prior?.id || basis.previousId}:{})};
-  const validation=teamValidationState(services);
-  applyOperation(validation,profile.actor,kind==='media'?{...op,payload:{...payload,media:{url:'local:'+op.id,durationSeconds:payload.durationSeconds}}}:op,op.createdAt);
-  if(active!==account)throw Error('A conta mudou antes de salvar.');
+  const op=checkpoint?.pending || {dataEpoch:profile.dataEpoch||'initial',id:crypto.randomUUID(),accountKey:active,deviceId:await deviceId(),serviceId,kind,payload,createdAt:new Date(lastStamp=Math.max(Date.now(),lastStamp+1)).toISOString(),baseVersion:basis?.baseVersion ?? current?.syncVersion ?? '',...((prior?.id || basis?.previousId)?{previousId:prior?.id || basis.previousId}:{})};
+  if(!checkpoint?.pending){
+   const validation=teamValidationState(services);
+   try{applyOperation(validation,profile.actor,kind==='media'?{...op,payload:{...payload,media:{url:'local:'+op.id,durationSeconds:payload.durationSeconds}}}:op,op.createdAt)}
+   catch(error){throw Object.assign(error,{review:true})}
+   if(checkpoint)await checkpoint.remember(op);
+  }
+  if(active!==account||token!==localStorage.getItem(tokenKey))throw Error('A conta mudou antes de salvar.');
   if(!vault.native()){
    let body,path='/api/offline/sync';
    if(kind==='media'){path='/api/offline/media';body=new FormData();body.append('operation',JSON.stringify(op));body.append('file',await vault.blobGet(payload.blobKey,payload.mime),payload.name||'video.mp4');}else body=JSON.stringify(op);
-   const response=await network(path,{method:'POST',body}),result=await response.json();
-   if(!response.ok||!result.ok)throw Error(result.error||'Não foi possível confirmar a alteração no servidor.');
+   const response=await network(path,{method:'POST',body,headers:{Authorization:'Bearer '+token}}),result=await response.json();
+   if(!response.ok||!result.ok)throw Object.assign(Error(result.error||'Não foi possível confirmar a alteração no servidor.'),{review:Boolean(result.conflict||[400,409,422].includes(response.status))});
+   if(active!==account||token!==localStorage.getItem(tokenKey))throw Error('A conta mudou. Retome o envio na conta de origem.');
+   // O recibo liga cada etapa à anterior. A API ainda detecta uma edição externa.
+   if(basis)basis.previousId=op.id;
+   if(checkpoint)await checkpoint.confirm();
    if(kind==='media')await vault.remove(payload.blobKey).catch(()=>{});
    if(result.service){const index=services.findIndex(item=>item.id===result.service.id);if(index<0)services.push(result.service);else services[index]=result.service;}
    try{await prepare(true);}catch{notify('Alteração confirmada. A lista será atualizada quando a conexão voltar.');}
@@ -142,7 +151,7 @@ async function sync(){
       await hydrate();
     }offline=interrupted;if(!interrupted)teamRetry=0}catch(error){offline=true;}finally{syncing=false;upload=null;scheduleRender();if(ops.some(o=>!results[o.id]?.ok&&!results[o.id]?.discarded&&!results[o.id]?.conflict))scheduleSync(true)}
   };
-  if(navigator.locks)await navigator.locks.request('protec-sync:'+active,{ifAvailable:true},lock=>lock?work():undefined);else await work();
+  if(navigator.locks)await navigator.locks.request('protec-sync:'+window.PROTEC_COMPANY+':'+active,{ifAvailable:true},lock=>lock?work():undefined);else await work();
 }
 function scheduleRender(){clearTimeout(renderTimer);renderTimer=setTimeout(render,40)}
 function syncStatus(id){
@@ -205,17 +214,17 @@ async function staffAction(action,id){
   const s=services.find(s=>s.id===id)||(profile.available || []).find(s=>s.id===id);if(!s)return;
   if(action==='details')return details(s);
   assertAllowed();
-  if(action==='ownership-request')return serviceModal(id,s.transferRequest?.status==='pending'?'Cancelar envio à administração':'Enviar ordem à administração',`<p>O administrador precisa aceitar para a empresa assumir esta ordem. Até o aceite, a cobrança permanece com você.</p><label class=\"form-field\">Observação (opcional)<textarea name=\"note\" maxlength=\"500\"></textarea></label>`,async form=>{await enqueue('ownership-request',id,{requestId:crypto.randomUUID(),cancel:s.transferRequest?.status==='pending',note:form.get('note')});return true;},s.transferRequest?.status==='pending'?'Cancelar envio':'Enviar para aceite');
+  if(action==='ownership-request')return serviceModal(action,id,s.transferRequest?.status==='pending'?'Cancelar envio à administração':'Enviar ordem à administração',`<p>O administrador precisa aceitar para a empresa assumir esta ordem. Até o aceite, a cobrança permanece com você.</p><label class=\"form-field\">Observação (opcional)<textarea name=\"note\" maxlength=\"500\"></textarea></label>`,async form=>{await enqueue('ownership-request',id,{requestId:crypto.randomUUID(),cancel:s.transferRequest?.status==='pending',note:form.get('note')});return true;},s.transferRequest?.status==='pending'?'Cancelar envio':'Enviar para aceite');
   if(action!=='claim'&&s.employeeId!==profile.actor.id)throw Error('Somente o funcionário responsável pode alterar a execução.');
   if(action==='claim'){await enqueue('claim',id,{});render();return}
 
   if(action==='technical')return technical(s);
-  if(action==='pause')return serviceModal(id,'Pausar serviço · '+esc(s.code),'<p>As etapas e os anexos serão preservados. Depois da pausa, você poderá iniciar outro atendimento.</p><label class="form-field">Motivo da pausa<textarea name="reason" required minlength="3" maxlength="500" placeholder="Ex.: atendimento urgente em outro cliente"></textarea></label>',async f=>{await enqueue('pause',id,{reason:f.get('reason')});notify('Pausa salva no aparelho.');return true},'Pausar serviço');
+  if(action==='pause')return serviceModal(action,id,'Pausar serviço · '+esc(s.code),'<p>As etapas e os anexos serão preservados. Depois da pausa, você poderá iniciar outro atendimento.</p><label class="form-field">Motivo da pausa<textarea name="reason" required minlength="3" maxlength="500" placeholder="Ex.: atendimento urgente em outro cliente"></textarea></label>',async f=>{await enqueue('pause',id,{reason:f.get('reason')});notify(vault.native()?'Pausa salva no aparelho.':'Pausa confirmada no sistema.');return true},'Pausar serviço');
   if(action==='resume'){await enqueue('resume',id,{});notify('Serviço retomado.');return}
-  if(action==='painting')return serviceModal(id,'Pinturas da ordem',paintingField(s),async f=>{await enqueue('painting',id,{quantity:Number(f.get('quantity'))});return true},'Salvar quantidade');
-  if(action==='powder')return serviceModal(id,'Consumo de pó químico',powderFields(s),async f=>{await enqueue('powder',id,{usage:powderPayload(f,s)});return true},'Salvar consumo');
-  if(action==='stage'){const flow=stageFlow(profile.settings),order=flow.employeeStages,cur=order.indexOf(s.status),next=Math.min(cur+1,order.length-1),opts=order.filter((st,n)=>flow.allowSkip||n<=cur+1);return serviceModal(id,'Atualizar etapa',`<p class="ops-note">Etapa atual: <b>${esc(s.status||'—')}</b></p><label class="form-field">Nova etapa<select name="status">${opts.map(st=>`<option ${order.indexOf(st)===next?'selected':''}>${esc(st)}</option>`).join('')}</select></label>`,async f=>{await enqueue('stage',id,{status:f.get('status')});return true},'Atualizar')}
-  if(action==='complete'){const flow=stageFlow(profile.settings),order=flow.employeeStages;if(flow.requireCompleteStage&&order.indexOf(s.status)<order.indexOf(flow.completeAt))throw Error(`Antes de concluir, atualize a etapa até “${flow.completeAt}”.`);return completionWizard(s)}
+  if(action==='painting')return serviceModal(action,id,'Pinturas da ordem',paintingField(s),async f=>{await enqueue('painting',id,{quantity:Number(f.get('quantity'))});return true},'Salvar quantidade');
+  if(action==='powder')return serviceModal(action,id,'Consumo de pó químico',powderFields(s),async f=>{await enqueue('powder',id,{usage:powderPayload(f,s)});return true},'Salvar consumo');
+  if(action==='stage'){const flow=stageFlow(profile.settings),order=flow.employeeStages,cur=order.indexOf(s.status),next=Math.min(cur+1,order.length-1),opts=order.filter((st,n)=>flow.allowSkip||n<=cur+1);return serviceModal(action,id,'Atualizar etapa',`<p class="ops-note">Etapa atual: <b>${esc(s.status||'—')}</b></p><label class="form-field">Nova etapa<select name="status">${opts.map(st=>`<option ${order.indexOf(st)===next?'selected':''}>${esc(st)}</option>`).join('')}</select></label>`,async f=>{await enqueue('stage',id,{status:f.get('status')});return true},'Atualizar')}
+  if(action==='complete'){const flow=stageFlow(profile.settings),order=flow.employeeStages;if(s.items?.length&&flow.requireCompleteStage&&order.indexOf(s.status)<order.indexOf(flow.completeAt))throw Error(`Antes de concluir, atualize a etapa até “${flow.completeAt}”.`);return completionWizard(s)}
 }
 function details(s){
   return openOrderDetail(s,{onAction:(action,id)=>staffAction(action,id).catch(error=>notify(friendly(error))),readVideo:async url=>{
@@ -229,7 +238,33 @@ async function openQueue(){
  const draftKeys=await vault.keys('draft:'+active+':'),drafts=await Promise.all(draftKeys.map(async key=>({key,value:await vault.get(key)})));
  openModal('Envios e registros preservados',`<p>Os registros só são confirmados depois da resposta do sistema. Fechar o aplicativo não apaga esta fila.</p>${pending.map(op=>{const r=results[op.id],s=services.find(s=>s.id===op.serviceId);return `<section class="offline-queue-item"><b>${esc(s?.code || 'Ordem local')} · ${esc(names[op.kind] || 'Registro')}</b><p>${esc(r?.error || (op.kind==='media'?'Vídeo aguardando envio':'Aguardando confirmação'))}</p>${r?.conflict?`<p>Esta ordem precisa de revisão. As informações locais continuam preservadas.</p><details><summary>Ver meus dados registrados</summary>${summary(op)}</details>${r.current?`<p>Versão atual no sistema: ${esc(statusOf(r.current))}</p>`:''}<button type="button" class="btn btn-soft btn-small" data-resolve="${esc(op.serviceId)}">Revisar ordem e reenvio</button>`:''}</section>`}).join('') || '<p>Nenhum envio pendente.</p>'}<p class="offline-footer-note">Antes de sincronizar, a cópia está somente neste aparelho. Desinstalar o app ou apagar os dados do navegador remove essa cópia.</p>`,()=>true,'Fechar');
  document.querySelectorAll('[data-resolve]').forEach(b=>b.onclick=()=>reviewConflict(b.dataset.resolve));
- if(drafts.length){const section=document.createElement('section');section.className='offline-form-section';section.innerHTML='<h3>Rascunhos neste aparelho</h3>'+drafts.map((draft,i)=>`<p>${esc(draft.key.endsWith(':create')?'Nova ordem de serviço':draft.key.includes(':technical:')?'Notas, peças e vídeos':draft.value?.title || 'Registro de serviço')} <button type="button" class="btn btn-soft btn-small" data-open-draft="${i}">Continuar rascunho</button></p>`).join('');document.querySelector('#editForm .modal-body').prepend(section);section.querySelectorAll('[data-open-draft]').forEach(button=>button.onclick=()=>{const draft=drafts[Number(button.dataset.openDraft)];if(draft.key.endsWith(':create'))return registration(profile.role);if(draft.key.includes(':technical:')){const service=services.find(s=>s.id===draft.key.split(':').at(-1));if(service)return technical(service).catch(e=>notify(e.message))}const title=draft.value?.title || '',id=draft.value?.serviceId;if(id){const action=title.startsWith('Pausar')?'pause':title.startsWith('Quantidade')?'painting':title.startsWith('Atualizar')?'stage':'complete';return staffAction(action,id).catch(e=>notify(e.message))}notify('Abra o serviço correspondente para recuperar este rascunho.');});}
+ if(drafts.length){
+  const section=document.createElement('section'),prefix='draft:'+active+':';
+  section.className='offline-form-section';
+  for(const draft of drafts){
+   const key=draft.key.slice(prefix.length),kind=key.split(':')[0];
+   draft.kind=kind;
+   draft.id=draft.value?.serviceId||draft.value?.basis?.serviceId||key.slice(kind.length+1);
+   const code=services.find(s=>s.id===draft.id)?.code;
+   const label=kind==='wizard'?'Concluir execução':kind==='technical'?'Notas, peças e vídeos':'';
+   draft.label=kind==='create'?'Nova ordem de serviço':draft.value?.title||(label?label+(code?' · '+code:''):'Registro de serviço');
+  }
+  section.innerHTML='<h3>Rascunhos neste aparelho</h3>'+drafts.map((draft,i)=>`<p>${esc(draft.label)} <button type="button" class="btn btn-soft btn-small" data-open-draft="${i}">Continuar rascunho</button></p>`).join('');
+  document.querySelector('#editForm .modal-body').prepend(section);
+  section.querySelectorAll('[data-open-draft]').forEach(button=>button.onclick=()=>{
+   const {kind,id,label,value}=drafts[Number(button.dataset.openDraft)];
+   if(kind==='create')return registration(profile.role);
+   if(!services.some(s=>s.id===id))return notify('Abra o serviço correspondente para recuperar este rascunho.');
+   // Os formulários atuais gravam a ação. Reconheça também os títulos dos rascunhos antigos.
+   const legacy=[[/^Pausar/,'pause'],[/^(Quantidade|Pinturas)/,'painting'],[/^Atualizar/,'stage'],
+     [/^Consumo de pó/,'powder'],[/^(Enviar ordem|Cancelar envio) à administração/,'ownership-request'],[/^Concluir execução/,'complete']];
+   const action=kind==='technical'?'technical':kind==='wizard'?'complete':
+     value?.action||legacy.find(([pattern])=>pattern.test(label))?.[1];
+   if(!['technical','complete','pause','painting','powder','stage','ownership-request'].includes(action))
+     return notify('Abra a ordem para conferir este rascunho.');
+   return staffAction(action,id).catch(e=>notify(e.message));
+  });
+ }
 }
 async function reviewConflict(id){
  const related=ops.filter(o=>o.serviceId===id&&!results[o.id]?.ok&&!results[o.id]?.discarded),conflict=related.find(o=>results[o.id]?.conflict),current=conflict&&results[conflict.id].current;
@@ -255,8 +290,8 @@ window.apiCall=async function(path,method='GET',data=null){
  const r=await rawApi(path,method,data).catch(async error=>{if(path==='/api/session'&&allowed())return reply({...profile,services});if(active&&['/api/employee/services','/api/seller/services'].includes(path)&&method==='GET'){offline=true;return reply({services})}throw error});
  // Authentication and offline preparation are independent: a vault/connection failure
  // must not turn a successful login into a session error. Existing drafts stay intact.
- if(path==='/api/login'&&r.ok){const d=await r.clone().json();if(['employee','seller'].includes(d.role)){localStorage.setItem(tokenKey,d.token);localStorage.setItem(roleKey,d.role);locked=false;try{await prepare(true);scheduleSync()}catch{notify('Acesso confirmado. A preparação offline será retomada quando a conexão estiver disponível.')}}}
- if(path==='/api/session'&&r.ok){const d=await r.clone().json();if(['employee','seller'].includes(d.role)&&(!profile||profile.username!==d.username||accountToken!==localStorage.getItem(tokenKey)))try{await prepare(true)}catch{notify('Acesso confirmado. A preparação offline está pendente.');}}
+ if(path==='/api/login'&&r.ok){const d=await r.clone().json();if(['employee','seller'].includes(d.role)){localStorage.setItem(tokenKey,d.token);localStorage.setItem(roleKey,d.role);locked=false;try{await prepare(true);scheduleSync()}catch{notify(vault.native()?'Acesso confirmado. A preparação offline será retomada quando a conexão estiver disponível.':'Acesso confirmado. Conecte-se à internet para atualizar a lista de ordens.')}}}
+ if(path==='/api/session'&&r.ok){const d=await r.clone().json();if(['employee','seller'].includes(d.role)&&(!profile||profile.username!==d.username||accountToken!==localStorage.getItem(tokenKey)))try{await prepare(true)}catch{notify(vault.native()?'Acesso confirmado. A preparação offline está pendente.':'Acesso confirmado. Verifique a conexão para atualizar suas ordens.');}}
  if(path==='/api/session'&&r.status===401&&allowed()){needsLogin=true;return reply({...profile,services})}
  if(active&&accountToken===localStorage.getItem(tokenKey)&&method==='GET'&&['/api/employee/services','/api/seller/services'].includes(path)){if(r.ok){if(!preparing&&Date.now()-Date.parse(profile.preparedAt)>20000)prepare(true).catch(()=>{});return reply({services:profile.role==='employee'?services.concat(offline?[]:profile.available || []):services})}if(allowed())return reply({services})}
  return r;
@@ -273,7 +308,12 @@ window.chooseEmployeeNextStep=id=>staffAction('painting',id);
 window.advanceEmployeeService=(id,status)=>enqueue('stage',id,{status});
 window.acceptEmployeeService=id=>staffAction('claim',id);
 window.offlineServices={prepare,sync,showSync:()=>openSyncDetails(false),sendToAdmin:id=>staffAction('ownership-request',id).catch(e=>notify(friendly(e))),pauseService:id=>staffAction('pause',id).catch(e=>notify(friendly(e))),statusFor:syncStatus,openDetails:id=>{const s=services.find(s=>s.id===id)||(profile?.available||[]).find(s=>s.id===id);if(s)details(s)},get powderStock(){return profile?.powderStock||null},flowFor:()=>stageFlow(profile?.settings||{}),get actorId(){return profile?.actor?.id},get services(){return services},get ready(){return Boolean(allowed())},get locked(){return locked},vault};
-window.offlineServices.hasRegistrationDraft=async()=>Boolean((active&&accountToken===localStorage.getItem(tokenKey)&&profile?.role===localStorage.getItem(roleKey)&&await vault.get('draft:'+active+':create'))||await vault.get('draft:online:'+localStorage.getItem(roleKey)+':'+localStorage.getItem('protecextintores_username')+':create'));
+window.offlineServices.hasRegistrationDraft=async()=>{
+ const role=localStorage.getItem(roleKey),token=localStorage.getItem(tokenKey);
+ if(!token)return false;
+ const key=role==='admin'?(vault.native()?'admin:'+localStorage.getItem('protecextintores_username'):'admin:1'):accountToken===token&&profile?.role===role?active:'';
+ return Boolean((key&&await vault.get('draft:'+key+':create'))||vault.native()&&await vault.get('draft:online:'+role+':'+localStorage.getItem('protecextintores_username')+':create'));
+};
 window.addEventListener('protec-team-session-verified',()=>{
  const verified=window.protecVerifiedTeamSession;
  if(!verified||verified.token!==localStorage.getItem(tokenKey)||verified.role!==localStorage.getItem(roleKey)||allowed())return;
@@ -288,7 +328,7 @@ window.settings=function(container){previousSettings.apply(this,arguments);if(!v
 const previousServiceTable=window.serviceTable;
 window.serviceTable=function(list){const template=document.createElement('template');template.innerHTML=previousServiceTable.apply(this,arguments);template.content.querySelectorAll('tbody tr').forEach(row=>{const service=list.find(s=>row.innerHTML.includes(s.id));if(service?.pausedAt&&!service.closed&&!service.employeeCompletedAt){const tag=document.createElement('p');tag.className='offline-badge is-pending';tag.textContent='Pausado · '+(service.pauseReason || 'Sem motivo informado');row.querySelector('td:last-child')?.prepend(tag)}});return template.innerHTML};
 window.addEventListener('online',()=>{if(!['employee','seller'].includes(localStorage.getItem(roleKey)))return;offline=false;teamRetry=0;scheduleSync();prepare(true).then(()=>scheduleSync()).catch(()=>scheduleRender())});
-window.addEventListener('offline',()=>{offline=true;if(!vault.native()){document.getElementById('employeePortal')?.classList.add('hidden');window.showLogin?.();notify('Conecte-se à internet para usar o painel no navegador.');}else scheduleRender()});
+window.addEventListener('offline',()=>{offline=true;if(!vault.native()){notify('Sem internet. O navegador precisa de conexão para confirmar alterações. Mantenha esta tela aberta.');}else scheduleRender()});
 window.addEventListener('protec-native-lock',()=>{locked=true;scheduleRender()});
 window.addEventListener('protec-native-unlock',()=>{locked=false;if(profile)showPortal();else initialize()});
 new MutationObserver(()=>{renderAvailability();const root=document.getElementById('employeePortal');if(profile&&root&&!root.classList.contains('hidden')&&(!root.querySelector('#offlineToolbar')||profile.role==='employee'&&!root.querySelector('[data-offline-service]')))scheduleRender()}).observe(document.getElementById('employeePortal'),{childList:true,subtree:true});
@@ -322,7 +362,7 @@ async function registration(role,initialDraft){
  role=currentRole;let onlineOnly=false,metadata=null;
  if(locked)throw Error(preparationIssue?.status===403?'Conta indisponível. Procure o administrador.':'Desbloqueie o aparelho.');
  if(!isAdmin&&(!allowed()||profile?.role!==role)){
-  if(!navigator.onLine)throw Error('Conecte-se uma vez para carregar os dados desta conta automaticamente.');
+  if(!navigator.onLine)throw Error('Conecte-se à internet para abrir o cadastro no navegador.');
   try{await prepare(true);}catch(error){
    if([401,403].includes(error.status)||locked)throw error;
    onlineOnly=true;
@@ -340,11 +380,15 @@ async function registration(role,initialDraft){
  const contactsEnabled=backendProtocol>=6;
  const directory=isAdmin?registrationContacts(db,{role:'admin'}):metadata?.registrationContacts||(!onlineOnly?profile?.registrationContacts:null)||{clients:[],sellers:[]};
  const actorName=metadata?.actor?.name||(!isAdmin&&!onlineOnly?profile.actor.name:'')||localStorage.getItem('protecextintores_username')||'sua conta';
- const formAccount=isAdmin?'admin:'+localStorage.getItem('protecextintores_username'):onlineOnly?'online:'+role+':'+localStorage.getItem('protecextintores_username'):active;
- const key=isAdmin?'draft:'+formAccount+':create':onlineOnly?'draft:'+formAccount+':create':`draft:${active}:create`;
- const onlineDraftKey='draft:online:'+role+':'+localStorage.getItem('protecextintores_username')+':create';
- await Promise.all([registrationDraftWrites.get(key),registrationDraftWrites.get(onlineDraftKey)].map(p=>Promise.resolve(p).catch(()=>{})));
- const recoveredDraft=initialDraft||await vault.get(key).catch(()=>null)||(!isAdmin&&!onlineOnly?await vault.get(onlineDraftKey).catch(()=>null):null);
+ const username=localStorage.getItem('protecextintores_username');
+ const stableAccount=isAdmin?(vault.native()?'admin:'+username:'admin:1'):onlineOnly?(metadata?.actor?.id?role+':'+metadata.actor.id:''):active;
+ // O nome de usuário pode ser reutilizado. Na web, só persista com um ID confirmado.
+ const onlineDraftKey=vault.native()&&!isAdmin?'draft:online:'+role+':'+username+':create':null;
+ const formAccount=stableAccount||(vault.native()?'online:'+role+':'+username:'');
+ const key=formAccount?'draft:'+formAccount+':create':null;
+ await Promise.all([key,onlineDraftKey].filter(Boolean).map(k=>registrationDraftWrites.get(k)?.catch(()=>{})));
+ const recoveredDraft=initialDraft||(key&&await vault.get(key).catch(()=>null))||
+   (onlineDraftKey&&key!==onlineDraftKey?await vault.get(onlineDraftKey).catch(()=>null):null);
   const draft=recoveredDraft||{date:localDay(new Date()),items:[{type:'',kg:'',qty:1}]};
  if(!draft.items&&draft.rows)draft.items=draft.rows;
  draft.serviceId ||= crypto.randomUUID();draft.items ||= [{type:'',kg:'',qty:1}];draft.plannedParts ||= [];draft.hydrantHoses ||= [];draft.soldExtinguishers ||= [];
@@ -375,7 +419,8 @@ async function registration(role,initialDraft){
  const hoseAvailable=catalog.version<5||catalog.complements?.some(c=>c.id==='hydrant-hose-test');
  const hoseCard=`<article class="registration-service-card" data-extra-card="hydrant-hose-test" ${!hoseAvailable&&!draft.hydrantHoses.length?'hidden':''}><label class="registration-choice"><input type="checkbox" data-hoses-enabled ${draft.hydrantHoses.length?'checked':''}><span><b>Testar mangueira de hidrante</b><small>Selecione tipo, diâmetro, comprimento e quantidade.</small></span></label><div data-hose-section hidden>${hoseAvailable?'':'<p class="helper">Opção removida do catálogo. Desmarque para continuar.</p>'}<div data-hose-rows>${(draft.hydrantHoses.length?draft.hydrantHoses:[{}]).map(hoseRow).join('')}</div><button type="button" class="btn btn-soft btn-small" data-add-hose>＋ Adicionar mangueira</button></div></article>`;
  const complementCards=hoseCard+complementChoices.map(c=>{const selected=draft.complementaryServices.filter(row=>row.catalogId===c.id);return `<article class="registration-service-card" data-complement-card="${esc(c.id)}" data-extra-card="${esc(c.id)}"><label class="registration-choice"><input type="checkbox" data-complement-toggle="${esc(c.id)}" ${selected.length?'checked':''} ${complementsEnabled?'':'disabled'}><span><b>${esc(c.name)}</b>${descriptions[c.id]?'<small>'+esc(descriptions[c.id])+'</small>':''}</span></label><div data-complement-details hidden><div data-complement-rows>${selected.map(complementRow).join('')}</div><button type="button" class="btn btn-soft btn-small" data-add-complement="${esc(c.id)}">＋ Adicionar item</button></div></article>`;}).join('');
-  const introductory=onlineOnly?'Registro online: aguarde a confirmação antes de fechar.':recoveredDraft?'Rascunho recuperado. Suas escolhas foram mantidas.':'Rascunho salvo automaticamente neste aparelho.';
+ const temporaryNotice='Sem identificação da conta para salvar o rascunho. Mantenha esta tela aberta até confirmar a ordem.';
+ const introductory=!key?temporaryNotice:(recoveredDraft?'Rascunho recuperado. ':'')+(vault.native()?'O rascunho fica neste aparelho.':'O navegador precisa de internet para confirmar a ordem.');
   let submitting=false,registered=false;
  openModal('Registrar manutenção / serviço',`<p class="helper registration-required-note">* Campos obrigatórios. Confira os equipamentos e os complementos antes de salvar.</p>
 <div class="form-grid team-contact-grid"><label class="form-field">Cliente<select name="clientChoice">${options(directory.clients.map(c=>({value:c.id,label:c.name})),draft.clientChoice,'Selecionar...')}<option value="__new__" ${draft.clientChoice==='__new__'?'selected':''}>＋ Informar novo cliente</option><option value="__self__" ${draft.clientChoice==='__self__'?'selected':''}>Serviço próprio · ${esc(actorName)}</option></select></label><label class="form-field">Vendedor responsável<select name="sellerChoice">${options(directory.sellers.map(s=>({value:s.id,label:s.name})),draft.sellerChoice,'Selecionar...')}</select></label></div>
@@ -409,14 +454,16 @@ async function registration(role,initialDraft){
     try{const fresh=await rawApi('/api/'+role+'/services'),state=await fresh.json();if(fresh.ok){if(role==='employee')window.refreshEmployeeAfterCreate?.(state.services);else{if(window.sellerPortalState)window.sellerPortalState.services=state.services;window.renderSellerServicesList?.();}}}catch{notify('Ordem confirmada. A lista será atualizada quando a conexão voltar.');}
   }else{await enqueue('create',draft.serviceId,payload);notify(vault.native()?'Ordem salva no aparelho. O envio acontece automaticamente.':'Ordem confirmada no sistema.');}
    await registrationDraftWrites.get(key)?.catch(()=>{});
-   await vault.remove(key).catch(()=>{});registrationDraftWrites.delete(key);if(!isAdmin&&!onlineOnly)await vault.remove(onlineDraftKey).catch(()=>{});registered=true;window.dispatchEvent(new Event('protec-draft-changed'));return true;
+   if(key){await vault.remove(key).catch(()=>{});registrationDraftWrites.delete(key);}
+   if(onlineDraftKey&&key!==onlineDraftKey)await vault.remove(onlineDraftKey).catch(()=>{});
+   registered=true;window.dispatchEvent(new Event('protec-draft-changed'));return true;
    }finally{submitting=false;}
  },'Registrar ordem');
  const form=document.getElementById('editForm'),hint=form.querySelector('[data-draft-state]');standardizeRegistrationFrame(form,role);if(onlineOnly)form.dataset.onlineRegistration='';let saves=Promise.resolve();
  const collect=()=>{const payload={workshopVersion:44,registrationVersion:8,registrationStep:Number(form.dataset.currentStep||0),serviceId:draft.serviceId,maintenanceEnabled:form.querySelectorAll('[data-equipment-row]').length>0,...Object.fromEntries(['clientChoice','sellerChoice','clientName','clientPhone','clientEmail','date','nextMaintenanceMonth','serviceAmount','notes'].map(n=>[n,form.elements[n]?.value?.trim()||''])),items:[...form.querySelectorAll('[data-equipment-row]')].map(r=>({type:r.querySelector('[data-type]').value,kg:r.querySelector('[data-kg]').value==='water-10'?'':r.querySelector('[data-kg]').value,qty:Number(r.querySelector('[data-qty]').value),...(r.dataset.equipmentId?{equipmentId:r.dataset.equipmentId}:{})})),plannedParts:[...form.querySelectorAll('[data-part-row]')].map(r=>({name:r.querySelector('[data-part]').value,quantity:Number(r.querySelector('[data-part-qty]').value)})),hydrantHoses:form.querySelector('[data-hoses-enabled]').checked?[...form.querySelectorAll('[data-hose-row]')].map(r=>({type:r.querySelector('[data-hose-type]').value,diameterMm:Number(r.querySelector('[data-hose-diameter]').value),lengthMeters:Number(r.querySelector('[data-hose-length]').value),quantity:Number(r.querySelector('[data-hose-qty]').value)})):[],soldExtinguishers:saleEnabled&&form.querySelector('[data-sales-enabled]').checked?[...form.querySelectorAll('[data-sale-row]')].map(r=>({condition:r.querySelector('[data-sale-condition]').value,type:r.querySelector('[data-sale-type]').value,kg:r.querySelector('[data-sale-kg]').value==='water-10'?'':r.querySelector('[data-sale-kg]').value,quantity:Number(r.querySelector('[data-sale-qty]').value)})):[]};payload.complementaryServices=[...form.querySelectorAll('[data-complement-row]')].filter(r=>r.closest('[data-complement-card]').querySelector('[data-complement-toggle]').checked).map(r=>({catalogId:r.dataset.catalogId,variant:r.querySelector('[data-complement-variant]').value,quantity:Number(r.querySelector('[data-complement-qty]').value),parameters:Object.fromEntries([...r.querySelectorAll('[data-complement-param]')].map(input=>[input.dataset.complementParam,input.value]))}));if(isAdmin&&!contactsEnabled){payload.clientId=directory.clients.some(c=>c.id===payload.clientChoice)?payload.clientChoice:'';payload.sellerId=payload.sellerChoice;}if(!isAdmin)payload.sellerChoice='';payload.serviceType=registrationKind(payload.items.length,payload.soldExtinguishers.length,catalog);return payload;};
  const normalizeForSubmit=data=>{const used=new Set();for(const row of data.items)registrationAsset(directory.equipment||[],data.clientChoice,row,used);normalizeRegistration({registrationCatalog:catalog},data);if(!data.items.length&&!data.hydrantHoses.length&&!data.soldExtinguishers.length&&!data.complementaryServices.length)throw Error('Selecione pelo menos um equipamento da ordem.');if(data.items.some(i=>!catalog.equipment.some(e=>e.type===i.type&&e.kg===i.kg&&e.maintenanceAllowed!==false)))throw Error('Selecione o tipo e a capacidade dos extintores.');};
  const price=()=>{const p=collect(),ready=(p.items.length+p.hydrantHoses.length+p.soldExtinguishers.length+p.complementaryServices.length)>0&&p.items.every(i=>i.type&&catalog.equipment.some(e=>e.type===i.type&&e.kg===i.kg))&&p.soldExtinguishers.every(i=>i.type&&catalog.equipment.some(e=>e.type===i.type&&e.kg===i.kg))&&p.complementaryServices.every(row=>complementChoices.some(c=>c.id===row.catalogId&&c.variants.includes(row.variant))),quote=registrationQuote({registrationCatalog:catalog},p);form.querySelector('[data-suggested-price]').textContent=!ready?'Complete as opções selecionadas':quote.pending?'Preço a definir pelo admin':(quote.amountCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});form.querySelector('[data-price-help]').textContent=!ready?'Escolha os equipamentos para calcular.':quote.pending?'Sem preço cadastrado: '+quote.missing.join(', ')+'. O admin precisa revisar estes valores.':'Se o valor combinado ficar vazio, será aplicada esta sugestão. A estimativa offline é conferida no envio.';form.querySelector('[data-quote-lines]').innerHTML=ready?'<ul class="workshop-quote-lines">'+quote.lines.map(line=>'<li><span>'+esc(line.name)+' × '+line.quantity+'</span><b>'+((line.unitCents*line.quantity)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+'</b></li>').join('')+'</ul>':'';form.querySelector('[data-order-count]').textContent=[p.items.reduce((n,i)=>n+i.qty,0)+' para manutenção',p.hydrantHoses.reduce((n,i)=>n+i.quantity,0)+' mangueira(s)',p.soldExtinguishers.reduce((n,i)=>n+i.quantity,0)+' para fornecimento',p.complementaryServices.reduce((n,i)=>n+i.quantity,0)+' complemento(s)'].join(' · ');};
-  const save=()=>{if(submitting||registered)return;const value=collect();price();hint.textContent='Salvando rascunho…';saves=Promise.resolve(registrationDraftWrites.get(key)).catch(()=>{}).then(()=>vault.put(key,value)).then(()=>{hint.textContent='Rascunho salvo neste aparelho';window.dispatchEvent(new Event('protec-draft-changed'));}).catch(e=>{hint.textContent=onlineOnly?'Rascunho somente nesta tela; aguarde a confirmação online.':friendly(e);if(!onlineOnly)throw e;});registrationDraftWrites.set(key,saves);saves.catch(()=>{});};
+  const save=()=>{if(submitting||registered)return;const value=collect();price();if(!key){hint.textContent=temporaryNotice;return}hint.textContent='Salvando rascunho…';saves=Promise.resolve(registrationDraftWrites.get(key)).catch(()=>{}).then(()=>vault.put(key,value)).then(()=>{hint.textContent=vault.native()?'Rascunho salvo neste aparelho':'Rascunho salvo neste aparelho. É preciso internet para confirmar a ordem.';window.dispatchEvent(new Event('protec-draft-changed'));}).catch(e=>{hint.textContent=onlineOnly?'Rascunho somente nesta tela; aguarde a confirmação online.':friendly(e);if(!onlineOnly)throw e;});registrationDraftWrites.set(key,saves);saves.catch(()=>{});};
  const capacity=(row,selected,isSale=false)=>{const typeField=row.querySelector(isSale?'[data-sale-type]':'[data-type]'),type=typeField.value,values=catalog.equipment.filter(e=>e.type===type&&(isSale||e.maintenanceAllowed!==false)),field=row.querySelector(isSale?'[data-sale-kg]':'[data-kg]'),water=type==='Água pressurizada';field.innerHTML=options(values.map(e=>({value:capacityValue(type,e.kg),label:e.label})),water?'water-10':capacityValue(type,selected),water?null:'Selecione');field.closest('label').hidden=water;field.disabled=water;field.required=!water;row.classList.toggle('registration-water-line',water);let note=typeField.closest('label').querySelector('[data-fixed-capacity]');if(water&&!note){note=document.createElement('small');note.dataset.fixedCapacity='';note.textContent='Capacidade fixa: 10 L';typeField.after(note);}if(note)note.hidden=!water;};
  const bindEquipment=(row,item={})=>{if(row.dataset.equipmentId){row.querySelector('[data-remove-row]').onclick=()=>{row.remove();save();};return;}capacity(row,item.kg);row.querySelector('[data-type]').onchange=()=>{capacity(row,'');save();};row.querySelector('[data-remove-row]').onclick=()=>{row.remove();save();};};
  const bindSale=(row,item={})=>{capacity(row,item.kg,true);row.querySelector('[data-sale-type]').onchange=()=>{capacity(row,'',true);save();};row.querySelector('[data-remove-sale]').onclick=()=>{row.remove();save();};};
@@ -474,20 +521,94 @@ async function registration(role,initialDraft){
  form.addEventListener('input',save);form.addEventListener('change',save);price();form.addEventListener('protec-registration-step',save);enhanceRegistrationSteps(form,draft.registrationStep||0);
 }
 
+function equipmentLabel(item,index){
+ const weight=item.kg?item.kg+' kg':item.type==='Água pressurizada'?'10 L':'';
+ return [`Extintor ${index+1}`,item.serial?'Série '+item.serial:'Sem série',item.type,weight].filter(Boolean).join(' · ');
+}
+
+// Cada envio do navegador tem um plano fixo, persistido antes do primeiro POST.
+// Uma resposta perdida repete a mesma operação e recupera o recibo gravado no D1.
+async function submitExecution(service,key,draft,steps){
+ const basis=draft.basis;
+ if(vault.native()){
+  for(const {kind,payload} of steps)await enqueue(kind,service.id,payload,basis);
+ }else{
+  const batch=draft.batch ||= {steps,index:0};
+  const save=()=>vault.put(key,structuredClone(draft));
+  while(batch.index<batch.steps.length){
+   const {kind,payload}=batch.steps[batch.index];
+   const checkpoint={
+    pending:batch.pending,
+    async remember(op){batch.pending=op;await save()},
+    async confirm(){batch.index++;delete batch.pending;await save()}
+   };
+   try{await enqueue(kind,service.id,payload,basis,checkpoint)}
+   catch(error){
+    if(error.review)batch.review=error.message;
+    await save();
+    return resumeExecution(service,key,draft,error.message);
+   }
+  }
+ }
+ await vault.remove(key).catch(()=>{});
+ notify(vault.native()?'Registro salvo no aparelho para envio.':steps.at(-1)?.kind==='complete'?'Execução confirmada. A ordem segue para revisão administrativa.':'Alterações confirmadas no sistema.');
+ return true;
+}
+function resumeExecution(service,key,draft,message=''){
+ const batch=draft.batch,blocked=Boolean(batch.review);
+ const step=batch.steps[batch.index]?.kind;
+ const action=blocked?'Revisar a ordem':'Retomar envio';
+ const note=blocked?'Confira a ordem atual antes de registrar novas alterações. As etapas já confirmadas permanecem no sistema.':
+  'Conecte-se à internet e retome o envio. As etapas já confirmadas não serão repetidas.';
+ const body=`<p>${esc(service.code)} · ${esc(service.clientName)}</p>
+  <p>${batch.index} de ${batch.steps.length} etapas confirmadas. ${step?'Próxima etapa: '+esc(names[step]||step)+'.':''}</p>
+  <p class="wiz-error" role="alert">${esc(batch.review||message||'Envio interrompido.')}</p><p>${note}</p>
+  ${blocked?'<label class="wiz-confirm"><input type="checkbox" required> Descartar as etapas não confirmadas deste rascunho e abrir a versão atual.</label>':''}`;
+ openModal('Envio da ordem',body,async()=>{
+  if(!blocked)return submitExecution(service,key,draft,batch.steps);
+  await prepare(true);
+  if(active!==draft.basis.accountKey)throw Error('Volte à conta de origem.');
+  await vault.remove(key);
+  const current=services.find(s=>s.id===service.id);
+  return {afterClose:()=>current?details(current):notify('Veja a lista atualizada das ordens desta conta.')};
+ },action);
+ return false;
+}
+// Devolve peças antes de consumi-las em outros equipamentos da mesma ordem.
+// Em trocas cruzadas, preserva os vínculos e vídeos das peças que não mudaram.
+function technicalSteps(items,changes){
+ const returns=[],updates=[],needed=new Set();
+ for(const {itemIndex,parts} of changes){
+  const before=items[itemIndex].replacedParts||[];
+  for(const part of parts)if(!before.includes(part))needed.add(part);
+ }
+ for(const payload of changes){
+  const before=items[payload.itemIndex].replacedParts||[];
+  const kept=before.filter(part=>payload.parts.includes(part)||!needed.has(part));
+  if(kept.length<before.length){
+   returns.push({kind:'technical',payload:{...payload,parts:kept}});
+   if(kept.length===payload.parts.length&&kept.every(part=>payload.parts.includes(part)))continue;
+  }
+  updates.push({kind:'technical',payload});
+ }
+ return [...returns,...updates];
+}
 async function technical(service){
  assertAllowed();if(isPaused(service))throw Error('Retome o serviço antes de registrar peças e vídeos.');
  const key=`draft:${active}:technical:${service.id}`,draft=await vault.get(key)||{items:service.items.map(i=>({notes:i.notes || '',parts:i.replacedParts || [],videos:{}}))},parts=[...new Set([...PART_NAMES,...profile.costCatalog.map(i=>i.name)])];
+ if(draft.batch)return resumeExecution(service,key,draft);
  draft.basis ||= basisFor(service.id);
- openModal('Peças, notas e vídeos · '+esc(service.code),`<p>Cada peça trocada precisa de seu próprio vídeo, com até 60 segundos e 50 MB. Escolha vídeos já disponíveis no aparelho.</p><p class="offline-save-state" data-draft-state>Dados recuperados do aparelho</p>${equipmentGroups(service.items).map(group=>`<details class="workshop-equipment-group"><summary><b>${esc(group.type)} · ${esc(group.kg?group.kg+' kg':'10 L')}</b><span>${group.items.length} unidade(s)</span></summary>${group.items.map((item,position)=>{const i=group.indexes[position];return `<section class="offline-form-section" data-technical-item="${i}"><h3>Equipamento ${i+1} · ${esc(item.type)} ${esc(item.kg || '')}</h3><label>Observação técnica<textarea data-notes maxlength="3000">${esc(draft.items[i]?.notes || '')}</textarea></label><div class="offline-parts">${parts.map(part=>`<label><input type="checkbox" data-piece="${esc(part)}" ${draft.items[i]?.parts?.includes(part)?'checked':''}>${window.protecArtwork.artwork({name:part},'tiny')}<span>${esc(part)}</span></label>`).join('')}</div><div data-video-slots></div></section>`;}).join('')}</details>`).join('')}`,async()=>{
+ openModal('Peças, notas e vídeos · '+esc(service.code),`<p>Cada peça trocada precisa de seu próprio vídeo, com até 60 segundos e 50 MB. Escolha vídeos já disponíveis no aparelho.</p><p class="offline-save-state" data-draft-state>Dados recuperados do aparelho</p>${equipmentGroups(service.items).map(group=>`<details class="workshop-equipment-group"><summary><b>${esc(group.type)} · ${esc(group.kg?group.kg+' kg':'10 L')}</b><span>${group.items.length} unidade(s)</span></summary>${group.items.map((item,position)=>{const i=group.indexes[position];return `<section class="offline-form-section" data-technical-item="${i}"><h3>${esc(equipmentLabel(item,i))}</h3><label>Observação técnica<textarea data-notes maxlength="3000">${esc(draft.items[i]?.notes || '')}</textarea></label><div class="offline-parts">${parts.map(part=>`<label><input type="checkbox" data-piece="${esc(part)}" ${draft.items[i]?.parts?.includes(part)?'checked':''}>${window.protecArtwork.artwork({name:part},'tiny')}<span>${esc(part)}</span></label>`).join('')}</div><div data-video-slots></div></section>`;}).join('')}</details>`).join('')}`,async()=>{
    if(pendingVideos)throw Error('Aguarde a confirmação de que os vídeos foram guardados.');
    await saves;for(let i=0;i<draft.items.length;i++){
      const item=draft.items[i];for(const part of item.parts){if(!item.videos?.[part]&&!service.items[i].replacementMedia?.[part]?.url)throw Error(`Guarde o vídeo de ${part} no equipamento ${i+1}.`)}
    }
+   const steps=technicalSteps(service.items,draft.items.map((item,itemIndex)=>({itemIndex,notes:item.notes,parts:item.parts})));
    for(let i=0;i<draft.items.length;i++){
-     const item=draft.items[i];await enqueue('technical',service.id,{itemIndex:i,notes:item.notes,parts:item.parts},draft.basis);
-     for(const part of item.parts){const video=item.videos?.[part];if(video)await enqueue('media',service.id,{itemIndex:i,part,...video},draft.basis)}
+     const item=draft.items[i];
+     for(const part of item.parts){const video=item.videos?.[part];if(video)steps.push({kind:'media',payload:{itemIndex:i,part,...video}})}
    }
-   await vault.remove(key);notify('Registros e vídeos guardados. Acompanhe o envio em Pendências.');return true;
+   return submitExecution(service,key,draft,steps);
  },'Salvar registros');
  const form=document.getElementById('editForm'),hint=form.querySelector('[data-draft-state]');let saves=Promise.resolve(),pendingVideos=0;
  const save=()=>{const copy=structuredClone(draft);hint.textContent='Salvando…';saves=saves.catch(()=>{}).then(()=>vault.put(key,copy)).then(()=>hint.textContent='Rascunho e referências de vídeos salvos neste aparelho').catch(e=>{hint.textContent=friendly(e);throw e});saves.catch(()=>{})};
@@ -518,7 +639,23 @@ async function storeVideo(file){
    Usa as mesmas operações de antes (painting, technical, media, powder, complete); o servidor continua validando tudo. */
 async function completionWizard(service){
  assertAllowed();if(isPaused(service))throw Error('Retome o serviço antes de concluir a execução.');
- const total=(service.items||[]).length;if(!total)throw Error('Esta ordem não tem equipamentos.');
+ const total=(service.items||[]).length;
+ const key=`draft:${active}:wizard:${service.id}`,saved=await vault.get(key);
+ if(saved?.batch)return resumeExecution(service,key,saved);
+ const basis=saved?.basis||basisFor(service.id);
+ const draft={basis,serviceId:service.id,title:'Concluir execução · '+service.code};
+ if(!total){
+  const extras=[
+   ...(service.soldExtinguishers||[]).map(x=>[x.quantity,'Extintor',x.type,x.kg?x.kg+' kg':'',x.condition]),
+   ...(service.hydrantHoses||[]).map(x=>[x.quantity,'Mangueira',x.type,x.diameterMm+' mm',x.lengthMeters+' m']),
+   ...(service.complementaryServices||[]).map(x=>[x.quantity,x.name||'Serviço complementar',x.variant])
+  ];
+  const rows=extras.map(([qty,...labels])=>`<li>${esc(qty)} × ${esc(labels.filter(Boolean).join(' · '))}</li>`).join('');
+  openModal('Concluir execução · '+esc(service.code),`<p>${esc(service.clientName||service.serviceType)}</p><ul class="wiz-extras">${rows}</ul>
+   <p>Confira os itens antes de enviar a ordem para revisão administrativa.</p>`,
+   ()=>submitExecution(service,key,draft,[{kind:'complete',payload:{}}]),'Concluir execução');
+  return;
+ }
  const info=window.offlineServices?.powderStock||profile.powderStock||{},partStock=info.parts||null;
  const catalog=[...new Set([...PART_NAMES,...(profile.costCatalog||[]).filter(i=>i.active!==false&&i.technicalPart).map(i=>i.name)])];
  const capacity=powderCapacity(service);
@@ -529,7 +666,6 @@ async function completionWizard(service){
  const held={};for(const item of service.items)for(const part of item.replacedParts||[])held[part]=(held[part]||0)+1;
  const stockOf=part=>partStock&&Object.prototype.hasOwnProperty.call(partStock,part)?Number(partStock[part])+(held[part]||0):null;
  const maxFor=part=>{const stock=stockOf(part);return Math.max(0,stock==null?total:Math.min(total,Math.floor(stock)))};
- const key=`draft:${active}:wizard:${service.id}`,saved=await vault.get(key).catch(()=>null);
  const prevPaint=Number(service.paintingQuantity||0);
  const st=saved?.st||{step:0,
   paint:{use:service.paintingRecordedAt?prevPaint>0:null,qty:Math.max(1,Math.min(total,prevPaint||1))},
@@ -537,14 +673,24 @@ async function completionWizard(service){
   powder:{use:service.powderRecordedAt?agents.some(a=>a.before>0):null,kg:Object.fromEntries(agents.map(a=>[a.agent,a.before]))},
   videos:{}};
  st.videos||={};st.powder.kg||={};
- const persist=()=>{try{vault.put(key,{st:structuredClone(st)}).catch(()=>{})}catch{}};
+ // Uma seleção anterior só vale para os extintores explicitamente vinculados.
+ const assigned=part=>service.items.flatMap((it,i)=>it.replacedParts?.includes(part)?[i]:[]);
+ for(const row of st.parts.rows)row.targets ||= assigned(row.part).slice(0,row.qty);
+ draft.st=st;let saves=Promise.resolve();
+ const persist=()=>{
+  const copy=structuredClone(draft);
+  saves=saves.catch(()=>{}).then(()=>vault.put(key,copy));
+  saves.catch(e=>{const hint=form?.querySelector('[data-wiz-save]');if(hint)hint.textContent=friendly(e)});
+  return saves;
+ };
  const cleanRows=()=>st.parts.use?st.parts.rows.filter(r=>r.part&&Number(r.qty)>0):[];
  const steps=()=>['painting','parts',...(agents.length?['powder']:[]),...(cleanRows().length?['videos']:[]),'review'];
  const names={painting:'Pintura',parts:'Peças',powder:'Pó',videos:'Vídeos',review:'Conferir'};
- const assign=()=>{const per=Array.from({length:total},()=>[]);for(const {part,qty} of cleanRows()){
-  const have=service.items.map((it,i)=>(it.replacedParts||[]).includes(part)?i:-1).filter(i=>i>=0).slice(0,qty);
-  const extra=service.items.map((_,i)=>i).filter(i=>!have.includes(i)).slice(0,qty-have.length);
-  for(const i of [...have,...extra])per[i].push(part);}return per};
+ const assign=()=>{
+  const per=Array.from({length:total},()=>[]);
+  for(const {part,targets} of cleanRows())for(const i of targets||[])per[i]?.push(part);
+  return per;
+ };
  const needVideos=()=>{const out=[];assign().forEach((parts,i)=>parts.forEach(part=>out.push({i,part,id:i+'|'+part,done:Boolean(st.videos[i+'|'+part]||service.items[i].replacementMedia?.[part]?.url),file:st.videos[i+'|'+part]?.name})));return out};
  const options=(from,to,cur,suffix=n=>'')=>Array.from({length:to-from+1},(_,k)=>from+k).map(n=>`<option value="${n}" ${n===cur?'selected':''}>${n}${suffix(n)}</option>`).join('');
  const choice=(name,val)=>`<div class="wiz-choice" role="radiogroup">${[[false,'Não'],[true,'Sim']].map(([v,l])=>`<button type="button" class="wiz-opt${val===v?' on':''}" role="radio" aria-checked="${val===v}" data-wiz-choice="${name}" data-v="${v}">${l}</button>`).join('')}</div>`;
@@ -553,18 +699,26 @@ async function completionWizard(service){
   painting:()=>`<h3>Usou pintura neste serviço?</h3><p class="ops-note">Esta ordem tem ${total} extintor(es). Não é preciso dizer quais foram pintados.</p>${choice('paint',st.paint.use)}${st.paint.use?`<label class="form-field">Quantos extintores foram pintados?<select data-wiz-paint>${options(1,total,Number(st.paint.qty))}</select></label>`:''}`,
   parts:()=>{
    const rows=st.parts.rows.map((r,i)=>{const stock=stockOf(r.part),max=Math.max(1,maxFor(r.part));
-    return `<div class="wiz-row"><select data-wiz-part="${i}" aria-label="Peça">${unusedParts(i).map(p=>{const s=stockOf(p),out=s!=null&&s<1&&p!==r.part;return `<option value="${esc(p)}" ${p===r.part?'selected':''} ${out?'disabled':''}>${esc(p)}${s!=null?` · estoque ${s}`:''}${out?' (sem estoque)':''}</option>`}).join('')}</select><select data-wiz-qty="${i}" aria-label="Quantidade">${options(1,max,Math.min(Number(r.qty)||1,max))}</select><button type="button" data-wiz-remove="${i}" aria-label="Remover peça">✕</button></div>`}).join('');
+    const targets=Array.from({length:Math.min(max,r.qty)},(_,n)=>{
+     const selected=r.targets?.[n]??(total===1?0:null);
+     if(total===1)r.targets=[0];
+     return `<label class="form-field wiz-equipment">Extintor ${n+1} de ${r.qty} para ${esc(r.part)}
+      <select data-wiz-target="${i}" data-position="${n}" required>
+       <option value="">Escolha o extintor</option>${service.items.map((item,k)=>`<option value="${k}" ${selected===k?'selected':r.targets?.includes(k)?'disabled':''}>${esc(equipmentLabel(item,k))}</option>`).join('')}
+      </select></label>`;
+    }).join('');
+    return `<div class="wiz-part"><div class="wiz-row"><select data-wiz-part="${i}" aria-label="Peça">${unusedParts(i).map(p=>{const s=stockOf(p),out=s!=null&&s<1&&p!==r.part;return `<option value="${esc(p)}" ${p===r.part?'selected':''} ${out?'disabled':''}>${esc(p)}${s!=null?` · estoque ${s}`:''}${out?' (sem estoque)':''}</option>`}).join('')}</select><select data-wiz-qty="${i}" aria-label="Quantidade">${options(1,max,Math.min(Number(r.qty)||1,max))}</select><button type="button" data-wiz-remove="${i}" aria-label="Remover peça">✕</button></div>${targets}</div>`}).join('');
    const canAdd=unusedParts(-1).some(p=>{const s=stockOf(p);return s==null||s>=1});
-   return `<h3>Trocou alguma peça?</h3><p class="ops-note">Cada peça aparece uma vez. A quantidade vai até o número de extintores da ordem (${total}) e até o que há em estoque.</p>${choice('parts',st.parts.use)}${st.parts.use?`${rows}<button type="button" class="btn btn-soft btn-small" data-wiz-add ${canAdd?'':'disabled'}>＋ Adicionar outra peça</button>`:''}`},
+   return `<h3>Trocou alguma peça?</h3><p class="ops-note">Escolha a peça, a quantidade e o extintor de cada troca. Confira a série antes de anexar o vídeo.</p>${choice('parts',st.parts.use)}${st.parts.use?`${rows}<button type="button" class="btn btn-soft btn-small" data-wiz-add ${canAdd?'':'disabled'}>＋ Adicionar outra peça</button>`:''}`},
   powder:()=>`<h3>Usou pó químico?</h3><p class="ops-note">Informe o total em kg, sem separar por extintor. O limite é o que há em estoque e a capacidade dos extintores da ordem.</p>${choice('powder',st.powder.use)}${st.powder.use?agents.map(a=>`<label class="form-field">${agents.length>1?`Pó ${a.agent}: quantos kg?`:'Quantos kg de pó?'}<select data-wiz-kg="${a.agent}">${options(0,a.max,Math.min(Number(st.powder.kg[a.agent])||0,a.max),n=>' kg')}</select><small class="ops-note">Máximo: ${a.max} kg${a.balance!=null?` · estoque ${Number(a.balance+a.before).toLocaleString('pt-BR')} kg`:' · estoque conferido ao enviar'}</small></label>`).join(''):''}`,
-  videos:()=>`<h3>Vídeos das peças trocadas</h3><p class="ops-note">Cada peça trocada precisa do seu vídeo, com até 60 segundos e 50 MB.</p>${needVideos().map(v=>`<label class="form-field wiz-video"><b>${esc(v.part)} · equipamento ${v.i+1}</b><input type="file" accept="video/mp4,video/quicktime,video/webm,video/3gpp,video/3gpp2,video/x-m4v" data-wiz-video="${esc(v.id)}"><small class="ops-note" data-wiz-vstate>${v.file?'Vídeo guardado neste aparelho · '+esc(v.file):v.done?'Vídeo já registrado':'Selecione o vídeo'}</small></label>`).join('')}`,
-  review:()=>{const rows=cleanRows(),p=agents.map(a=>(st.powder.use?Number(st.powder.kg[a.agent])||0:0));return `<h3>Conferir e concluir</h3><dl class="wiz-summary"><div><dt>Pintura</dt><dd>${st.paint.use?st.paint.qty+' extintor(es)':'Não usou'}</dd></div><div><dt>Peças</dt><dd>${rows.length?rows.map(r=>esc(r.part)+' × '+r.qty).join('<br>'):'Não trocou'}</dd></div>${agents.length?`<div><dt>Pó</dt><dd>${p.some(Boolean)?agents.map((a,i)=>p[i]?(agents.length>1?'Pó '+a.agent+': ':'')+p[i]+' kg':'').filter(Boolean).join(' · '):'Não usou'}</dd></div>`:''}</dl><p class="ops-note">Ao concluir, a ordem segue para revisão administrativa.</p>`}
+  videos:()=>`<h3>Vídeos das peças trocadas</h3><p class="ops-note">Cada peça trocada precisa do seu vídeo, com até 60 segundos e 50 MB.</p>${needVideos().map(v=>`<label class="form-field wiz-video"><b>${esc(v.part)} · ${esc(equipmentLabel(service.items[v.i],v.i))}</b><input type="file" accept="video/mp4,video/quicktime,video/webm,video/3gpp,video/3gpp2,video/x-m4v" data-wiz-video="${esc(v.id)}"><small class="ops-note" data-wiz-vstate>${v.file?'Vídeo guardado neste aparelho · '+esc(v.file):v.done?'Vídeo já registrado':'Selecione o vídeo'}</small></label>`).join('')}`,
+  review:()=>{const rows=cleanRows(),p=agents.map(a=>(st.powder.use?Number(st.powder.kg[a.agent])||0:0));return `<h3>Conferir e concluir</h3><dl class="wiz-summary"><div><dt>Pintura</dt><dd>${st.paint.use?st.paint.qty+' extintor(es)':'Não usou'}</dd></div><div><dt>Peças</dt><dd>${rows.length?needVideos().map(v=>esc(v.part)+' · '+esc(equipmentLabel(service.items[v.i],v.i))).join('<br>'):'Não trocou'}</dd></div>${agents.length?`<div><dt>Pó</dt><dd>${p.some(Boolean)?agents.map((a,i)=>p[i]?(agents.length>1?'Pó '+a.agent+': ':'')+p[i]+' kg':'').filter(Boolean).join(' · '):'Não usou'}</dd></div>`:''}</dl><p class="ops-note">Ao concluir, a ordem segue para revisão administrativa.</p>`}
  };
  const validate=step=>{
   if(step==='painting'){if(st.paint.use==null)return 'Escolha Sim ou Não.';if(st.paint.use&&!(Number.isInteger(Number(st.paint.qty))&&st.paint.qty>=1&&st.paint.qty<=total))return `Informe de 1 a ${total} extintores.`}
-  if(step==='parts'){if(st.parts.use==null)return 'Escolha Sim ou Não.';if(st.parts.use){const rows=st.parts.rows;if(!rows.length)return 'Adicione pelo menos uma peça ou escolha Não.';const seen=new Set();for(const r of rows){if(!r.part)return 'Escolha a peça em todas as linhas.';if(seen.has(r.part))return `A peça ${r.part} foi adicionada duas vezes.`;seen.add(r.part);const max=maxFor(r.part);if(max<1)return `${r.part} está sem estoque.`;if(!(Number.isInteger(Number(r.qty))&&r.qty>=1&&r.qty<=max))return `${r.part}: informe de 1 a ${max}.`}}}
+  if(step==='parts'){if(st.parts.use==null)return 'Escolha Sim ou Não.';if(st.parts.use){const rows=st.parts.rows;if(!rows.length)return 'Adicione pelo menos uma peça ou escolha Não.';const seen=new Set();for(const r of rows){if(!r.part)return 'Escolha a peça em todas as linhas.';if(seen.has(r.part))return `A peça ${r.part} foi adicionada duas vezes.`;seen.add(r.part);const max=maxFor(r.part);if(max<1)return `${r.part} está sem estoque.`;if(!(Number.isInteger(Number(r.qty))&&r.qty>=1&&r.qty<=max))return `${r.part}: informe de 1 a ${max}.`;if(!Array.isArray(r.targets)||r.targets.length!==Number(r.qty)||new Set(r.targets).size!==Number(r.qty)||Array.from(r.targets).some(i=>!Number.isInteger(i)||!service.items[i]))return `Escolha um extintor diferente para cada troca de ${r.part}.`}}}
   if(step==='powder'){if(st.powder.use==null)return 'Escolha Sim ou Não.';if(st.powder.use){let any=false;for(const a of agents){const n=Number(st.powder.kg[a.agent])||0;if(!Number.isInteger(n)||n<0||n>a.max)return `Informe de 0 a ${a.max} kg.`;if(n>0)any=true}if(!any)return 'Informe quantos kg ou escolha Não.'}}
-  if(step==='videos'){const miss=needVideos().filter(v=>!v.done);if(miss.length)return 'Falta o vídeo de: '+miss.map(v=>`${v.part} (equipamento ${v.i+1})`).join(', ')+'.'}
+  if(step==='videos'){const miss=needVideos().filter(v=>!v.done);if(miss.length)return 'Falta o vídeo de: '+miss.map(v=>`${v.part} (${equipmentLabel(service.items[v.i],v.i)})`).join(', ')+'.'}
   return '';
  };
  let form,pending=0,error='',dir='fwd',shown=-1;
@@ -577,51 +731,73 @@ async function completionWizard(service){
   back.hidden=cur===0;const primary=actions.lastElementChild;primary.textContent=last?'Concluir execução':'Avançar';primary.disabled=pending>0;
  };
  const redraw=()=>{error='';persist();draw()};
- await serviceModal(service.id,'Concluir execução · '+(service.code||'ordem'),'<div data-wiz></div>',async()=>{
-  const list=steps(),step=list[st.step];error=validate(step);
+ openModal('Concluir execução · '+esc(service.code||'ordem'),'<div data-wiz></div><p class="offline-save-state" role="status" data-wiz-save>'+ (vault.native()?'Rascunho salvo neste aparelho.':'Seu rascunho fica neste aparelho. A confirmação exige internet.')+'</p>',async()=>{
+  const list=steps(),step=list[st.step];
+  error=validate(step);
   if(error){setTimeout(draw,0);return false}
   if(step!=='review'){dir='fwd';st.step++;persist();setTimeout(draw,0);return false}
+  for(const name of list){
+   error=validate(name);
+   if(error){st.step=list.indexOf(name);setTimeout(draw,0);return false}
+  }
+  if(pending)throw Error('Aguarde o vídeo terminar de salvar.');
+  await persist();
   const per=assign(),usePaint=Boolean(st.paint.use);
-  await enqueue('painting',service.id,{quantity:usePaint?Number(st.paint.qty):0});
-  for(let i=0;i<total;i++){const item=service.items[i],before=[...(item.replacedParts||[])].sort().join('|'),after=[...(st.parts.use?per[i]:[])].sort().join('|');if(before!==after)await enqueue('technical',service.id,{itemIndex:i,notes:item.notes||'',parts:st.parts.use?per[i]:[]})}
-  for(const v of needVideos()){const video=st.videos[v.id];if(video&&st.parts.use)await enqueue('media',service.id,{itemIndex:v.i,part:v.part,...video})}
-  if(agents.length)await enqueue('powder',service.id,{usage:agents.map(a=>({agent:a.agent,grams:(st.powder.use?Number(st.powder.kg[a.agent])||0:0)*1000}))});
-  await enqueue('complete',service.id,{});
-  try{await vault.remove(key)}catch{}
-  notify('Conclusão salva para envio e revisão.');return true;
+  const actions=[{kind:'painting',payload:{quantity:usePaint?Number(st.paint.qty):0}}],changes=[];
+  for(let i=0;i<total;i++){
+   const item=service.items[i],before=[...(item.replacedParts||[])].sort().join('|'),after=[...per[i]].sort().join('|');
+   if(before!==after)changes.push({itemIndex:i,notes:item.notes||'',parts:per[i]});
+  }
+  actions.push(...technicalSteps(service.items,changes));
+  for(const v of needVideos()){
+   const video=st.videos[v.id];
+   if(video)actions.push({kind:'media',payload:{itemIndex:v.i,part:v.part,...video}});
+  }
+  if(agents.length)actions.push({kind:'powder',payload:{usage:agents.map(a=>({agent:a.agent,grams:(st.powder.use?Number(st.powder.kg[a.agent])||0:0)*1000}))}});
+  actions.push({kind:'complete',payload:{}});
+  try{return await submitExecution(service,key,draft,actions)}
+  finally{if(form.isConnected)setTimeout(draw,0)}
  },'Avançar');
  form=document.getElementById('editForm');form.querySelector('.modal')?.classList.add('wiz-modal');form.classList.add('wiz-modal');
  if(st.step>=steps().length)st.step=0;
  draw();
  form.addEventListener('click',event=>{
   const t=event.target.closest('button');if(!t||!form.contains(t))return;
+  if(form.dataset.saving==='true'||pending)return;
   if(t.dataset.wizBack){dir='back';st.step=Math.max(0,st.step-1);redraw();return}
   if(t.dataset.wizChoice){const use=t.dataset.v==='true',k=t.dataset.wizChoice;
    if(k==='paint')st.paint.use=use;
-   if(k==='parts'){st.parts.use=use;if(use&&!st.parts.rows.length){const first=catalog.find(p=>{const s=stockOf(p);return s==null||s>=1});if(first)st.parts.rows.push({part:first,qty:1})}}
+   if(k==='parts'){st.parts.use=use;if(use&&!st.parts.rows.length){const first=catalog.find(p=>{const s=stockOf(p);return s==null||s>=1});if(first)st.parts.rows.push({part:first,qty:1,targets:assigned(first).slice(0,1)})}}
    if(k==='powder')st.powder.use=use;
    redraw();return}
-  if('wizAdd' in t.dataset){const next=unusedParts(-1).find(p=>{const s=stockOf(p);return s==null||s>=1});if(next){st.parts.rows.push({part:next,qty:1});redraw()}return}
+  if('wizAdd' in t.dataset){const next=unusedParts(-1).find(p=>{const s=stockOf(p);return s==null||s>=1});if(next){st.parts.rows.push({part:next,qty:1,targets:assigned(next).slice(0,1)});redraw()}return}
   if(t.dataset.wizRemove!=null){st.parts.rows.splice(Number(t.dataset.wizRemove),1);redraw()}
  });
  form.addEventListener('change',async event=>{
   const t=event.target;
   if(t.matches('[data-wiz-paint]')){st.paint.qty=Number(t.value);redraw()}
-  else if(t.matches('[data-wiz-part]')){const row=st.parts.rows[Number(t.dataset.wizPart)];row.part=t.value;row.qty=Math.min(Number(row.qty)||1,Math.max(1,maxFor(row.part)));redraw()}
-  else if(t.matches('[data-wiz-qty]')){st.parts.rows[Number(t.dataset.wizQty)].qty=Number(t.value);redraw()}
+  else if(t.matches('[data-wiz-part]')){
+   const row=st.parts.rows[Number(t.dataset.wizPart)];row.part=t.value;row.qty=Math.min(Number(row.qty)||1,Math.max(1,maxFor(row.part)));row.targets=assigned(row.part).slice(0,row.qty);redraw();
+  }else if(t.matches('[data-wiz-qty]')){
+   const row=st.parts.rows[Number(t.dataset.wizQty)];row.qty=Number(t.value);row.targets=row.targets.slice(0,row.qty);redraw();
+  }else if(t.matches('[data-wiz-target]')){
+   const row=st.parts.rows[Number(t.dataset.wizTarget)],position=Number(t.dataset.position);
+   row.targets[position]=t.value===''?null:Number(t.value);redraw();
+   form.querySelector(`[data-wiz-target="${t.dataset.wizTarget}"][data-position="${position}"]`)?.focus();
+  }
   else if(t.matches('[data-wiz-kg]')){st.powder.kg[t.dataset.wizKg]=Number(t.value);redraw()}
   else if(t.matches('[data-wiz-video]')){
    const file=t.files[0],id=t.dataset.wizVideo,state=t.nextElementSibling;if(!file)return;
    const primary=form.querySelector('.modal-actions').lastElementChild;pending++;primary.disabled=true;state.textContent='Conferindo e guardando vídeo…';
-   try{st.videos[id]=await storeVideo(file);persist();state.textContent='Vídeo guardado neste aparelho · '+file.name}
+   try{st.videos[id]=await storeVideo(file);await persist();state.textContent='Vídeo guardado neste aparelho · '+file.name}
    catch(e){t.value='';state.textContent=friendly(e)}
    finally{pending--;primary.disabled=pending>0}
   }
  });
 }
-async function serviceModal(serviceId,title,body,onSave,label='Salvar'){
+async function serviceModal(action,serviceId,title,body,onSave,label='Salvar'){
  const key=`draft:${active}:form:${serviceId}:${title.replace(/[^a-zA-Z0-9]/g,'').slice(0,60)}`,draft=await vault.get(key)||{values:{},basis:basisFor(serviceId)};let saves=Promise.resolve();
- draft.title=title;draft.serviceId=serviceId;
+ draft.title=title;draft.serviceId=serviceId;draft.action=action;
  openModal(title,body+'<p class="offline-save-state" data-form-draft>Rascunho salvo automaticamente neste aparelho</p>',async form=>{await saves;submissionBasis=draft.basis;try{const result=await onSave(form);if(result!==false)await vault.remove(key);return result}finally{submissionBasis=null}},label);
  const form=document.getElementById('editForm'),hint=form.querySelector('[data-form-draft]');
  for(const [name,value] of Object.entries(draft.values)){const input=form.elements[name];if(input&&input.type!=='file'&&input.type!=='password'){if(input.type==='checkbox')input.checked=Boolean(value);else input.value=value}}
@@ -630,7 +806,7 @@ async function serviceModal(serviceId,title,body,onSave,label='Salvar'){
 function duration(file){return new Promise((resolve,reject)=>{const video=document.createElement('video'),url=URL.createObjectURL(file);let settled=false,seeking=false;const timer=setTimeout(()=>done(Error('Não foi possível conferir a duração do vídeo.')),15000);const done=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);video.onloadedmetadata=video.onseeked=video.ondurationchange=video.onerror=null;video.removeAttribute('src');video.load();URL.revokeObjectURL(url);error?reject(error):resolve(value)};const check=()=>{if(Number.isFinite(video.duration)&&video.duration>0){done(null,video.duration);return}if(!seeking){seeking=true;video.currentTime=1e100}};video.preload='metadata';video.onloadedmetadata=check;video.ondurationchange=()=>{if(Number.isFinite(video.duration)&&video.duration>0)done(null,video.duration)};video.onseeked=()=>{const seconds=Number.isFinite(video.duration)?video.duration:video.currentTime;done(!Number.isFinite(seconds)||seconds<=0?Error('Duração de vídeo inválida.'):null,seconds)};video.onerror=()=>done(Error('Este aparelho não conseguiu ler o vídeo.'));video.src=url})}
 
 let shellPreparing=null,shellReady=false,shellError='';
-const shellVersion='protec-interface-82';
+const shellVersion='protec-interface-106';
 async function prepareShell(account=''){
  if(!vault.native())return;
  if(shellPreparing)return shellPreparing;
@@ -1016,4 +1192,4 @@ window.settings=function(container){
  rate.onsubmit=async event=>{event.preventDefault();const c=current();if(!c)return;const previous=structuredClone(db.settings.registrationComplements),variant=rate.elements.variant.value,price=rate.elements.price.value===''?null:Number(rate.elements.price.value),cost=rate.elements.cost.value===''?null:Number(rate.elements.cost.value);try{store({...c,prices:{...c.prices,[variant]:price},costs:{...c.costs,[variant]:cost}});validateComplementSettings(db);if(!await window.save())throw Error('Não foi possível salvar o preço.');status.textContent='Preço e custo salvos. Apenas o preço sugerido é enviado à equipe.';}catch(error){db.settings.registrationComplements=previous;notify(error.message);}};
  refresh('wall-support');container.append(card);
 };
-import {equipmentCode,registrationAsset} from './equipment-registry.mjs?v=protec-interface-82';
+import {equipmentCode,registrationAsset} from './equipment-registry.mjs?v=protec-interface-106';

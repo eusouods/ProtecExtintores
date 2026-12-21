@@ -34,17 +34,58 @@ export function makeD1(skip = []) {
 
 // ── armazenamento R2 de mentira ─────────────────────────────────────────────────────────────
 export function makeR2() {
-  const files = new Map();
-  const toBytes = async v => typeof v === 'string' ? new TextEncoder().encode(v) : v instanceof Uint8Array ? v : new Uint8Array(await new Response(v).arrayBuffer());
-  const view = (key, e) => ({
-    key, size: e.bytes.length, etag: 'e', httpEtag: '"e"', uploaded: e.uploaded, version: '1', httpMetadata: e.httpMetadata, customMetadata: e.customMetadata,
-    body: new Blob([e.bytes]).stream(), arrayBuffer: async () => e.bytes.slice().buffer, text: async () => new TextDecoder().decode(e.bytes), json: async () => JSON.parse(new TextDecoder().decode(e.bytes)),
+  const files = new Map(), uploads = new Map();
+  let sequence = 0;
+  const toBytes = async v => typeof v === 'string' ? new TextEncoder().encode(v) : v instanceof Uint8Array ? new Uint8Array(v) : new Uint8Array(await new Response(v).arrayBuffer());
+  const view = (key, e, bytes = e.bytes) => ({
+    key, size: e.bytes.length, etag: e.etag, httpEtag: '"'+e.etag+'"', uploaded: e.uploaded, version: '1', httpMetadata: e.httpMetadata, customMetadata: e.customMetadata,
+    body: new Blob([bytes]).stream(), arrayBuffer: async () => bytes.slice().buffer, text: async () => new TextDecoder().decode(bytes), json: async () => JSON.parse(new TextDecoder().decode(bytes)),
     writeHttpMetadata(headers) { if (e.httpMetadata?.contentType) headers.set('Content-Type', e.httpMetadata.contentType); }
   });
   return {
     files,
-    async put(key, value, options = {}) { files.set(key, { bytes: await toBytes(value), httpMetadata: options.httpMetadata || {}, customMetadata: options.customMetadata || {}, uploaded: new Date() }); return view(key, files.get(key)); },
-    async get(key) { const e = files.get(key); return e ? view(key, e) : null; },
+    async put(key, value, options = {}) { files.set(key, { bytes: await toBytes(value), etag: 'object-'+(++sequence), httpMetadata: options.httpMetadata || {}, customMetadata: options.customMetadata || {}, uploaded: new Date() }); return view(key, files.get(key)); },
+    async get(key, {range, onlyIf} = {}) {
+      const e = files.get(key);
+      if (!e) return null;
+      if (onlyIf?.etagMatches && onlyIf.etagMatches !== e.etag) return {key, etag: e.etag, size: e.bytes.length};
+      if (!range) return view(key, e);
+      const {offset = 0, length = e.bytes.length - offset} = range;
+      return view(key, e, e.bytes.subarray(offset, offset + length));
+    },
+    async createMultipartUpload(key, options = {}) {
+      const uploadId = 'upload-'+(++sequence);
+      uploads.set(uploadId, {key, options, parts: new Map()});
+      return this.resumeMultipartUpload(key, uploadId);
+    },
+    resumeMultipartUpload(key, uploadId) {
+      const bucket = this;
+      const current = () => {
+        const upload = uploads.get(uploadId);
+        if (!upload || upload.key !== key) throw Error('Upload inexistente no R2 simulado.');
+        return upload;
+      };
+      return {
+        key, uploadId,
+        async uploadPart(partNumber, value) {
+          const etag = 'part-'+(++sequence);
+          current().parts.set(partNumber, {etag, bytes: await toBytes(value)});
+          return {partNumber, etag};
+        },
+        async complete(parts) {
+          const upload = current();
+          const chunks = parts.map(({partNumber, etag}, i) => {
+            const part = upload.parts.get(partNumber);
+            if (partNumber !== i + 1 || !part || part.etag !== etag) throw Error('Parte inválida no R2 simulado.');
+            return part.bytes;
+          });
+          const result = await bucket.put(key, new Blob(chunks), upload.options);
+          uploads.delete(uploadId);
+          return result;
+        },
+        async abort() { current(); uploads.delete(uploadId); }
+      };
+    },
     async head(key) { const e = files.get(key); return e ? view(key, e) : null; },
     async delete(keys) { for (const k of Array.isArray(keys) ? keys : [keys]) files.delete(k); },
     async list({ prefix = '', limit = 1000, cursor } = {}) {

@@ -10,6 +10,9 @@ html:root body .stock-table :is(th,td):last-child { text-align: right; white-spa
 html:root body .stock-table button { display: block; width: 100%; padding: 0; min-height: 40px; border: 0; background: transparent; color: var(--ui-text); font: inherit; font-weight: 650; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 html:root body .stock-table small { display: block; color: var(--ui-muted); font-weight: 400; }
 html:root body .stock-table tr:has(button[aria-pressed=true]) td { background: var(--ui-selected) !important; }
+@layer protecMotion {
+  #dashboard #content .stock-table tr:has(button[aria-pressed=true]) :is(td,small) { color: var(--ui-text) !important; }
+}
 html:root body .stock-table tr:has(button[aria-pressed=true]) td:first-child { border-radius: 8px 0 0 8px; }
 html:root body .stock-table tr:has(button[aria-pressed=true]) td:last-child { border-radius: 0 8px 8px 0; }
 html:root body .stock-detail { display: grid; gap: 7px; min-width: 0; padding: 18px; border-radius: 14px; background: var(--ui-raised); color: var(--ui-text); }

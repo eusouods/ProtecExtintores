@@ -13,6 +13,8 @@
     "test:identidade": "node ../scripts/test-identity.mjs"
   },
   "devDependencies": {
+    "jsdom": "26.1.0",
+    "playwright-core": "1.57.0",
     "wrangler": "^4.44.0"
   },
   "dependencies": {

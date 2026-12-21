@@ -2,6 +2,12 @@
 
 Este arquivo guarda o diário de versões que antes ficava no README. O guia atual de uso e publicação está em `README.md`.
 
+## Versão 106 — Oficina, Pix e controle por empresa
+
+- Corrigidos o envio de ordens no navegador, o vínculo de peças e vídeos, as baixas de estoque, os acertos Pix e os valores por item.
+- Atalhos e rascunhos separados por empresa. Consulte [os cuidados com rascunhos anteriores e a atualização dos três destinos](VERSAO-106.md).
+- A navegação no celular e por teclado foi revista. Interface e API agora usam a mesma suíte de testes em memória antes do Pages.
+
 ## Multiempresa — Etapa 4 (sem identidade e só para equipe) (versão 82)
 
 - Todas as empresas, inclusive a principal, ficam sem identidade: sem nome, logo, CNPJ e contatos embutidos. A tela mostra o nome neutro "Painel" até o dono configurar o nome e enviar o logo em Configurações (o logo antigo forçado pelo sistema foi removido). Título da aba, manifesto, ícones e textos do site ficaram neutros; o logo e os ícones antigos da Protec saíram de `site/` (cópia em `extras/`).

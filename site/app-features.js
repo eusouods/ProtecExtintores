@@ -1,5 +1,35 @@
 /* Módulos funcionais consolidados. Seções SOURCE mantêm a origem para manutenção. */
 
+// Keep the skip link in sync with the visible panel, including the team agenda.
+(() => {
+  const link=document.querySelector('.skip-link');
+  if(!link)return;
+  function currentTarget(){
+    const target=document.querySelector(
+      '#dashboard:not(.hidden) #content, #employeePortal:not(.hidden) #teamNextMaintenancePage:not(.hidden), '+
+      '#employeePortal:not(.hidden) .employee-main:not(.hidden), #login:not(.hidden) #loginForm, #store:not(.hidden) #produtos'
+    );
+    if(!target)return;
+    if(!target.id)target.id='teamMainContent';
+    if(!target.hasAttribute('tabindex'))target.tabIndex=-1;
+    link.setAttribute('href','#'+target.id);
+    return target;
+  }
+  link.addEventListener('focus',currentTarget);
+  link.addEventListener('click',event=>{
+    const target=currentTarget();
+    if(!target)return;
+    event.preventDefault();
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'start'});
+  });
+  const panels=new MutationObserver(currentTarget);
+  for(const el of document.querySelectorAll('#login,#dashboard,#employeePortal,#store')){
+    panels.observe(el,{attributes:true,attributeFilter:['class'],childList:true});
+  }
+  currentTarget();
+})();
+
 ;/* SOURCE: enhancements.js */
 /* Extensões do painel: sessão persistente, estoque e perfis. */
 (() => {
@@ -206,7 +236,7 @@
     const host=document.getElementById('content');
     if(window.inventoryPage)return window.inventoryPage(host);
     host.textContent='Carregando estoque…';
-    import('./inventory-ui.mjs?v=protec-interface-82').then(()=>{if(page==='inventory')window.inventoryPage(host);}).catch(()=>{
+    import('./inventory-ui.mjs?v=protec-interface-106').then(()=>{if(page==='inventory')window.inventoryPage(host);}).catch(()=>{
       if(page==='inventory')host.textContent='O estoque não pôde ser carregado. Abra a seção novamente.';
     });
   };
@@ -214,8 +244,36 @@
   window.go=function(p){if(p==='inventory'){page=p;window.page=p;document.querySelectorAll('.side-nav button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));document.getElementById('crumb').textContent='Estoque';return renderPage(p);}return oldGo(p);};
   function addInventoryNav(){const nav=document.querySelector('.side-nav button[data-page="extinguishers"]')?.parentElement;if(nav&&!document.querySelector('[data-page="inventory"]')){const b=document.createElement('button');b.dataset.page='inventory';b.innerHTML='<span>▣</span><span class="navtext">Estoque</span>';b.onclick=()=>go('inventory');nav.appendChild(b);}}
 
-  const oldUsersPage=window.usersPage;
-  window.usersPage=function(c){c.innerHTML=`<div class="page-title"><div><h1>Acessos da equipe</h1><p>Funcionários atualizam os serviços; vendedores acessam a área comercial.</p></div></div><div class="config-grid"><div class="panel config-card"><h3>Novo acesso de funcionário</h3><form onsubmit="createEmployeeUser(event)"><div class="form-field"><label>Funcionário</label><select name="employeeId" required><option value="">Selecione…</option>${db.employees.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></div><div class="form-field"><label>Usuário</label><input name="username" minlength="3" required></div><div class="form-field"><label>Senha (mínimo 5 caracteres)</label><input name="password" type="password" minlength="5" required></div><button class="btn btn-small">Criar acesso</button></form><div id="employeeUsers" class="employee-users">Carregando…</div></div><div class="panel config-card"><h3>Novo acesso de vendedor</h3><form onsubmit="createSellerUser(event)"><div class="form-field"><label>Vendedor cadastrado</label><select name="sellerId" required><option value="">Selecione…</option>${(db.sellers||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></div><div class="form-field"><label>Usuário</label><input name="username" minlength="3" required></div><div class="form-field"><label>Senha (mínimo 5 caracteres)</label><input name="password" type="password" minlength="5" required></div><button class="btn btn-small">Criar acesso</button></form><div id="sellerUsers" class="employee-users">Carregando…</div></div></div>`;loadEmployeeUsers();loadSellerUsers();};
+  function teamAccessCard(role) {
+    const employee=role==='employee';
+    const title=employee?'Novo acesso de funcionário':'Novo acesso de vendedor';
+    const label=employee?'Funcionário':'Vendedor cadastrado';
+    const people=employee?db.employees:db.sellers;
+    const submit=employee?'createEmployeeUser':'createSellerUser';
+    return `<div class="panel config-card"><h3 id="${role}AccessTitle">${title}</h3>
+      <form aria-labelledby="${role}AccessTitle" onsubmit="${submit}(event)">
+        <div class="form-field"><label for="${role}AccessPerson">${label}</label>
+          <select id="${role}AccessPerson" name="${role}Id" required>
+            <option value="">Selecione…</option>
+            ${(people||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-field"><label for="${role}AccessUser">Usuário</label>
+          <input id="${role}AccessUser" name="username" autocomplete="section-${role} username" minlength="3" required>
+        </div>
+        <div class="form-field"><label for="${role}AccessPassword">Senha (mínimo 5 caracteres)</label>
+          <input id="${role}AccessPassword" name="password" type="password" autocomplete="section-${role} new-password" minlength="5" required>
+        </div>
+        <button class="btn btn-small">Criar acesso</button>
+      </form>
+      <div id="${role}Users" class="employee-users">Carregando…</div>
+    </div>`;
+  }
+  window.usersPage=function(c){
+    c.innerHTML=`<div class="page-title"><div><h1>Acessos da equipe</h1><p>Funcionários atualizam os serviços e vendedores acessam a área comercial.</p></div></div>
+      <div class="config-grid">${teamAccessCard('employee')}${teamAccessCard('seller')}</div>`;
+    loadEmployeeUsers();loadSellerUsers();
+  };
   window.createSellerUser=async function(e){e.preventDefault();const f=e.target;try{const r=await apiCall('/api/admin/sellers','POST',Object.fromEntries(new FormData(f))),d=await apiJson(r);if(!r.ok)throw Error(d.error||'Erro ao criar usuário');f.reset();loadSellerUsers();toast('Acesso de vendedor criado');}catch(err){toast(err.message)}};
   window.loadSellerUsers=async function(){const host=document.getElementById('sellerUsers');if(!host)return;try{const r=await apiCall('/api/admin/sellers'),data=await apiJson(r);host.innerHTML=data.length?data.map(u=>`<div class="employee-user-row"><div><strong>${esc(u.sellerName)}</strong><small>${esc(u.username)}</small></div><button class="icon-btn" onclick="deleteSellerUser('${esc(u.id)}')">Desativar acesso</button></div>`).join(''):'Nenhuma conta criada.';}catch(e){host.textContent=e.message}};
   window.deleteSellerUser=async function(id){if(!confirm('Desativar este acesso? O vendedor perde o login imediatamente, mas clientes, vendas e histórico serão preservados.'))return;const r=await apiCall('/api/admin/sellers?id='+encodeURIComponent(id),'DELETE');if(r.ok){toast('Acesso de vendedor desativado');loadSellerUsers();}};
@@ -253,16 +311,30 @@
     const current=()=>generation===authGeneration&&token===localStorage.getItem(tokenKey);
     run.promise=(async()=>{
       // The public catalogue must not delay authentication or overwrite an authenticated state.
-      if(API_ENABLED)apiCall('/api/public').then(async r=>{
+      const teamOnly=window.PROTEC_FEATURES?.customerArea===false;
+      if(API_ENABLED&&!teamOnly)apiCall('/api/public').then(async r=>{
         if(!r.ok)return;const d=await apiJson(r);
         if(!current()||token&&verifiedToken===token)return;
         db.settings={...db.settings,...d.settings};db.products=d.products||db.products;syncBrand();window.protecBrand?.setSettings?.(db.settings);try{renderPublic()}catch(error){console.warn('Painel: página pública indisponível.')}
       }).catch(()=>{});
       try {
         addInventoryNav();
-        document.getElementById('today').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'});syncBrand();renderPublic();document.getElementById('year').textContent=new Date().getFullYear();
+        document.getElementById('today').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'});syncBrand();
+        if(!teamOnly){renderPublic();document.getElementById('year').textContent=new Date().getFullYear();}
       } catch(error){console.warn('Painel: não foi possível atualizar a página pública.',error?.name || 'RenderError');}
-      if(!token||!API_ENABLED){resetSessionRecovery();if(window.PROTEC_FEATURES&&window.PROTEC_FEATURES.customerArea===false){showLogin();setTimeout(()=>{if(window.loadPublicIdentity)window.loadPublicIdentity()},0);return}showPublicPage('home');return;}
+      if(!token||!API_ENABLED){
+        resetSessionRecovery();
+        if(teamOnly){
+          showLogin();
+          // The first bootstrap may run before team-only.js has loaded.
+          if(API_ENABLED){
+            if(window.loadPublicIdentity)window.loadPublicIdentity();
+            else document.addEventListener('DOMContentLoaded',()=>window.loadPublicIdentity?.(),{once:true});
+          }
+          return;
+        }
+        showPublicPage('home');return;
+      }
       let d;
       try{
         let r;
@@ -371,7 +443,7 @@ async function pollAdminAlerts(){
   if(localStorage.getItem('protecextintores_role')!=='admin'||!token||document.hidden)return;
   if(alertsAccount!==token){alertsAccount=token;availableServices.clear();completedAlerts.clear();notificationsReady=false;}
   try{
-    const response=await apiCall('/api/admin/state');if(!response.ok)return;
+    const response=await apiCall('/api/admin/alerts');if(!response.ok)return;
     const state=await apiJson(response);
     if(token!==localStorage.getItem('protecextintores_session')||localStorage.getItem('protecextintores_role')!=='admin')return;
     const available=new Set();
@@ -395,8 +467,7 @@ async function pollAdminAlerts(){
   }catch{/* The alerts page remains available with local records. */}
 }
 setInterval(pollAdminAlerts,45000);
-window.openPersonalSettings=async function(){try{const response=await apiCall('/api/profile'),profile=await apiJson(response);if(!response.ok)throw Error(profile.error||'Falha ao carregar perfil');const body=`<p class="helper">Atualize seu nome de usuário ou senha.</p><div class="form-field"><label>Nome de usuário</label><input name="username" value="${esc(profile.username)}" required minlength="3" maxlength="30"></div><div class="form-field"><label>Senha atual para confirmar alterações</label><input name="currentPassword" type="password" autocomplete="current-password"></div><div class="form-field"><label>Nova senha (opcional)</label><input name="newPassword" type="password" minlength="5" autocomplete="new-password"></div>`;openModal('Meu painel e acesso',body,async form=>{const payload=Object.fromEntries(new FormData(form));const r=await apiCall('/api/profile','PUT',payload),data=await apiJson(r);if(!r.ok)throw Error(data.error||'Não foi possível salvar perfil.');toast('Dados de acesso salvos');if(data.username!==profile.username){localStorage.setItem('protecextintores_username',data.username);toast('Usuário alterado; entre novamente com o novo nome.');}return true;},'Salvar alterações');}catch(error){toast(error.message);}};
-const profileStyle=document.createElement('style');profileStyle.textContent='.personal-settings-button{margin-left:10px}';document.head.appendChild(profileStyle);const profileMountTimer=setInterval(()=>{const header=document.querySelector('#employeePortal .employee-top');if(!header)return;let button=header.querySelector('.personal-settings-button');if(!button){button=document.createElement('button');button.className='btn btn-small personal-settings-button';button.textContent='Configurações';button.onclick=openPersonalSettings;header.appendChild(button);}},1000);setTimeout(()=>clearInterval(profileMountTimer),30000);
+window.openPersonalSettings=async function(){try{const response=await apiCall('/api/profile'),profile=await apiJson(response);if(!response.ok)throw Error(profile.error||'Falha ao carregar perfil');const body=`<p class="helper">Atualize seu nome de usuário ou senha.</p><div class="form-field"><label for="accountUsername">Nome de usuário</label><input id="accountUsername" name="username" autocomplete="username" value="${esc(profile.username)}" required minlength="3" maxlength="30"></div><div class="form-field"><label for="accountCurrentPassword">Senha atual para confirmar alterações</label><input id="accountCurrentPassword" name="currentPassword" type="password" autocomplete="current-password"></div><div class="form-field"><label for="accountNewPassword">Nova senha (opcional)</label><input id="accountNewPassword" name="newPassword" type="password" minlength="5" autocomplete="new-password"></div>`;openModal('Minha conta',body,async form=>{const payload=Object.fromEntries(new FormData(form));const r=await apiCall('/api/profile','PUT',payload),data=await apiJson(r);if(!r.ok)throw Error(data.error||'Não foi possível salvar perfil.');toast('Dados de acesso salvos');if(data.username!==profile.username){localStorage.setItem('protecextintores_username',data.username);toast('Usuário alterado; entre novamente com o novo nome.');}return true;},'Salvar alterações');}catch(error){toast(error.message);}};
 window.serviceContactMode=function(kind,select){const panel=document.getElementById(kind+'InlineCreate'),open=select.value==='__new__';panel?.classList.toggle('hidden',!open);panel?.querySelectorAll('[name^="new'+(kind==='client'?'Client':'Seller')+'"]').forEach(input=>input.required=open&&input.name.endsWith('Name'));};
 const openInlineContactService=window.openService;window.openService=function(){const result=openInlineContactService.apply(this,arguments);setTimeout(()=>{const form=document.querySelector('#editForm');for(const kind of ['client','seller']){const select=form?.elements[kind+'Choice'];if(select)window.serviceContactMode(kind,select);}},0);return result;};
 const pagePaths={overview:'/painel',services:'/manutencoes','service-clients':'/servicos-por-cliente','next-maintenance':'/proximas-manutencoes',finance:'/recebimentos',alerts:'/alertas',reports:'/relatorios',extinguishers:'/extintores',inventory:'/estoque',parts:'/pecas-precos',workshop:'/po-e-envios',clients:'/clientes',employees:'/funcionarios',products:'/produtos',orders:'/pedidos',warranties:'/garantias',reviews:'/avaliacoes',users:'/acessos','data-tools':'/dados-e-backup',settings:'/configuracoes'};
@@ -1859,7 +1930,7 @@ document.addEventListener('change',function(event){const typeSelect=event.target
   const makeId = () => window.crypto?.randomUUID?.() || `fs-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = './professional-updates.css?v=protec-interface-83';
+  style.href = './professional-updates.css?v=protec-interface-106';
   document.head.append(style);
 
   const loginNote = document.querySelector('.login-note');
@@ -2506,6 +2577,7 @@ document.addEventListener('change',function(event){const typeSelect=event.target
 ;/* SOURCE: review-widget.js */
 /* Public wall of verified, customer-authorized reviews. */
 (() => {
+  if(window.PROTEC_FEATURES?.customerArea===false)return;
   const host=document.getElementById('publicReviewList');if(!host)return;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   fetch((window.PROTEC_API_BASE_URL||'').replace(/\/$/,'')+'/api/public/reviews').then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw Error('');const reviews=data.reviews||[];if(!reviews.length){host.closest('#publicReviews')?.remove();return}host.innerHTML=reviews.map(review=>`<article class="public-review"><div aria-label="Nota ${esc(review.rating)} de 5" class="review-stars">${'★'.repeat(Number(review.rating)||0)}${'☆'.repeat(Math.max(0,5-(Number(review.rating)||0)))}</div><p>${esc(review.comment||'Atendimento avaliado por cliente.')}</p>${review.response?`<p class="review-response"><b>Resposta da equipe:</b> ${esc(review.response)}</p>`:''}<small>Cliente verificado · ${esc(review.createdAt?new Date(review.createdAt).toLocaleDateString('pt-BR'):'')}</small></article>`).join('')}).catch(()=>host.closest('#publicReviews')?.remove());

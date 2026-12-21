@@ -16,15 +16,23 @@
   document.head.append(style);
 
   // Nome e logo que o dono configurou aparecem já na tela de entrada (é só isso que a API entrega sem login).
-  window.loadPublicIdentity = async () => {
-    try {
+  let identityRequest;
+  window.loadPublicIdentity = () => {
+    if (identityRequest) return identityRequest;
+    identityRequest = Promise.resolve().then(async () => {
+      const session = localStorage.getItem('protecextintores_session');
       const response = await apiCall('/api/public');
-      if (!response.ok) return;
+      if (!response.ok) throw Error('Identidade indisponível');
       const data = await response.json();
+      if (session !== localStorage.getItem('protecextintores_session')) {
+        identityRequest = null;
+        return;
+      }
       db.settings = { ...db.settings, company: String(data.settings?.company || ''), logo: String(data.settings?.logo || '') };
       syncBrand();
       window.protecBrand?.setSettings?.(db.settings);
-    } catch { /* sem conexão: segue com o nome neutro */ }
+    }).catch(() => { identityRequest = null; });
+    return identityRequest;
   };
 
   const enter = () => { if (typeof window.showLogin === 'function') window.showLogin(); };

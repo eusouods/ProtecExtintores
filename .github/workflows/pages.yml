@@ -24,22 +24,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verificar sintaxe dos scripts
-        run: |
-          set -euo pipefail
-          for f in site/*.js site/*.mjs api-cloudflare/src/*.js api-cloudflare/src/*.mjs; do node --check "$f"; done
-          node -e "JSON.parse(require('fs').readFileSync('site/manifest.webmanifest','utf8'))"
-          node scripts/build-pages-master.mjs
-          node scripts/test-pages-master.mjs
-          node scripts/release-offline.mjs
-          node scripts/test-service-rules.mjs
-          node scripts/test-fiscal-setup.mjs
-          node scripts/test-offline-rules.mjs
-          node scripts/test-equipment-registry.mjs
-          node scripts/test-backup-retention.mjs
-          node scripts/test-site-navigation.mjs
-          node scripts/verify-theme.mjs
-          node scripts/verify-site.mjs
+      - name: Instalar dependências de teste
+        run: npm ci --prefix api-cloudflare --ignore-scripts --no-audit --no-fund
+      - name: Validar site, API em memória e navegação
+        run: node scripts/check-all.mjs
       - name: Definir nome do artefato
         id: artifact-name
         run: printf 'name=%s\n' "$PAGES_ARTIFACT_NAME" >> "$GITHUB_OUTPUT"

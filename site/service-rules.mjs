@@ -1,5 +1,5 @@
-import {maintenanceSuggestion,saleSuggestion,partSuggestion,complementSuggestion,minimumRate,minimumSaleRate,workshopAdminOperation,powderCapacity} from './workshop-rules.mjs?v=protec-interface-82';
-import {applyRegistryChange,registryChoices} from './equipment-registry.mjs?v=protec-interface-82';
+import {maintenanceSuggestion,saleSuggestion,partSuggestion,complementSuggestion,minimumRate,minimumSaleRate,workshopAdminOperation,powderCapacity} from './workshop-rules.mjs?v=protec-interface-106';
+import {applyRegistryChange,registryChoices} from './equipment-registry.mjs?v=protec-interface-106';
 export const SALE_CONDITIONS=[{value:'new',label:'Novo lacrado',hasRing:false},{value:'refurbished',label:'Seminovo revisado',hasRing:true}];
 export const PART_NAMES = ['Válvula M30','Válvula de CO₂','Sifão','Manômetro','Mangueira','Difusor','Outro'];
 export const REGISTRATION_SERVICES=['Manutenção','Inspeção','Recarga','Teste hidrostático','Instalação','Pintura','Substituição de peças','Teste de mangueira de hidrante','Fornecimento de extintores','Compra de extintores'];
@@ -197,8 +197,8 @@ export function estimateFinance(state, service) {
   const find = (name, kg) => catalog.find(entry => entry.name === name && String(entry.kg || '') === String(kg || '')) || catalog.find(entry => entry.name === name && !entry.kg);
   for (const item of service.items || []) {
     const serviceCost = catalog.find(entry=>entry.category==='Serviço' && entry.name===item.type && String(entry.kg || '')===String(item.kg || ''));
-    const publicType=(state.types||[]).find(t=>t.name===item.type&&String(t.kg||'')===String(item.kg||''));
-    add(item.type || 'Extintor',1,serviceCost,service.billingVersion===2?(publicType?.price??maintenanceSuggestion(item.type,item.kg)):(item.unitPrice || 0),'equipment-cost');
+    const rate=service.billingVersion===2?minimumRate(state,billingOwner(service),item.type,item.kg):(item.unitPrice||0);
+    add(item.type || 'Extintor',1,serviceCost,rate,'equipment-cost');
     for (const name of item.replacedParts || []) add(name,1,find(name),null,'part');
   }
   if((service.powderUsage||[]).some(r=>r.grams>0))add('Consumo de pó químico',1,{unitCost:service.powderCostCents==null?null:service.powderCostCents/100},0,'powder');
@@ -227,7 +227,10 @@ export function estimateFinance(state, service) {
     add(row.name+' · '+row.variant,row.quantity,{unitCost:validMoney(definition?.costs?.[row.variant])},rate??0,'complement');
   }
   const baseRevenueCents = internal.amountCents;
-  let revenueCents = baseRevenueCents + lines.filter(line=>line.kind!=='equipment-cost').reduce((sum,line)=>sum+line.quantity*line.unitRevenueCents,0);
+  // Orçamentos antigos podiam definir uma base global diferente da soma das tarifas.
+  const equipmentCents=lines.filter(line=>line.kind==='equipment-cost').reduce((sum,line)=>sum+line.quantity*line.unitRevenueCents,0);
+  if(baseRevenueCents!==equipmentCents)lines.push({name:'Ajuste do valor base da ordem',quantity:1,kind:'base-adjustment',unitCostCents:0,unitRevenueCents:baseRevenueCents-equipmentCents});
+  let revenueCents=lines.reduce((sum,line)=>sum+line.quantity*line.unitRevenueCents,0);
   if(service.registrationVersion>=8&&service.registeredByRole==='admin'&&!billingOwner(service)&&service.retailPriceSource==='custom'&&service.retailAmount!=null){
     const agreed=cents(service.retailAmount),difference=agreed-revenueCents;
     if(difference)lines.push({name:'Ajuste do valor combinado com o cliente',quantity:1,kind:'retail-adjustment',unitCostCents:0,unitRevenueCents:difference});
@@ -247,6 +250,47 @@ export function captureFinance(state, service, instant) {
   }
   return {...totals,capturedAt:instant,sellerId:service.sellerId || '',payer,policy,dueDate:due,payment:payer ? {status:'pending'} : {status:'not-applicable'}};
 }
+// O estoque padrão da API usa stock-sale-* apenas para produtos novos.
+// Um seminovo ou item personalizado requer vínculo explícito; nomes livres não identificam produtos.
+const defaultSaleCodes=new Map([['Pó químico ABC','abc'],['Pó químico BC','bc'],['CO₂','co2'],['Água pressurizada','water']]);
+function saleStockRow(inventory,{condition,type,kg}){
+  const linked=inventory.filter(row=>row.id&&!row.powderAgent&&row.saleCondition===condition&&row.equipmentType===type&&String(row.kg||'')===kg);
+  if(linked.length>1)throw Error('Mais de um item do estoque está vinculado a '+type+'. Confira os cadastros antes de finalizar.');
+  if(linked.length||condition!=='new')return linked[0];
+  const code=defaultSaleCodes.get(type);
+  if(!code)return;
+  const id='stock-sale-'+code+'-'+(code==='water'&&!kg?'10':kg);
+  return inventory.find(row=>row.id===id&&!row.powderAgent&&!row.saleCondition);
+}
+
+function postSales(state,previous,closing,instant){
+  // A prévia local e o servidor calculam a baixa a partir do mesmo saldo anterior.
+  // Verifique todas as linhas antes de alterar o estoque, inclusive itens repetidos.
+  const inventory=previous.inventory||[],balances=new Map(),movements=new Map();
+  for(const service of closing){
+    const lines=[];
+    for(const item of service.soldExtinguishers){
+      const {type,condition}=item,kg=String(item.kg||''),quantity=Number(item.quantity);
+      if(!Number.isSafeInteger(quantity)||quantity<1)throw Error('Confira a quantidade fornecida antes de finalizar.');
+      const row=saleStockRow(inventory,{type,condition,kg});
+      const name=row?.name||[type,kg?kg+' kg':type==='Água pressurizada'?'10 L':''].join(' ').trim();
+      // Zeros criados automaticamente não significam que a empresa já controla esse item.
+      const controlled=row&&(row.saleStockControlled||row.stockEntries?.length||Number(row.qty)!==0);
+      if(controlled){
+        const available=balances.get(row.id)?.qty??Number(row.qty);
+        if(!Number.isSafeInteger(available)||available<quantity)throw Error('Estoque insuficiente de '+name+'. Confira a entrada ou a quantidade fornecida.');
+        const target=(state.inventory||[]).find(r=>r.id===row.id);
+        if(!target)throw Error('O item '+name+' foi removido do estoque. Atualize o painel.');
+        balances.set(row.id,{target,qty:available-quantity});
+      }
+      lines.push({type,kg,condition,quantity,name,stockId:row?.id||'',status:controlled?'posted':'manual',at:service.closedAt||instant});
+    }
+    movements.set(service,lines);
+  }
+  for(const {target,qty} of balances.values()){target.qty=qty;target.saleStockControlled=true;}
+  for(const [service,lines] of movements)service.saleStockMovements=lines;
+}
+
 export function preserveAndCapture(state, previous, instant, options = {}) {
   if(!options.teamBilling)state.teamBills=structuredClone(previous.teamBills||[]);
   for (const old of previous.services || []) {
@@ -258,21 +302,27 @@ export function preserveAndCapture(state, previous, instant, options = {}) {
       if (!next.closed || next.sellerId !== old.sellerId || next.employeeId !== old.employeeId || JSON.stringify(next.billingOwner||null)!==JSON.stringify(old.billingOwner||null)) throw Error('O responsável por serviço finalizado não pode ser alterado.');
       // Os dados técnicos e os vídeos do atendimento fechado permanecem imutáveis.
       next.items=structuredClone(old.items || []);
-      if(old.registrationVersion>=4)next.soldExtinguishers=structuredClone(old.soldExtinguishers||[]);
+      if(old.registrationVersion>=4||old.saleStockMovements)next.soldExtinguishers=structuredClone(old.soldExtinguishers||[]);
+      if(old.saleStockMovements)next.saleStockMovements=structuredClone(old.saleStockMovements);
+      else delete next.saleStockMovements;
       if(old.registrationVersion>=5)next.complementaryServices=structuredClone(old.complementaryServices||[]);
       next.paintingQuantity=old.paintingQuantity;
       next.employeeCompletedAt=old.employeeCompletedAt;
     }
   }
+  const closingSales=[];
   for (const service of state.services || []) {
     const old = (previous.services || []).find(previous=>previous.id === service.id);
+    if(!old?.closed)delete service.saleStockMovements;
     if (service.closed && !old?.closed) {
       service.finance = captureFinance(state,service,service.closedAt || instant);
+      if(service.soldExtinguishers?.length&&!cancelled(service))closingSales.push(service);
       service.basePrice ??= Number(service.price || 0);
       service.price = service.finance.revenueCents / 100;
       service.status = 'Concluído';
     }
   }
+  if(closingSales.length)postSales(state,previous,closingSales,instant);
 }
 export function technicalView(service) {
   return {adminOwned:Boolean(service.adminOwned),ownershipRole:service.ownershipRole||service.registeredByRole,originalCreator:service.originalCreator||null,transferRequest:service.transferRequest||null,workshopVersion:service.workshopVersion||0,powderUsage:service.powderUsage||[],powderRecordedAt:service.powderRecordedAt||'',complementaryServices:(service.complementaryServices||[]).map(({catalogId,name,variant,quantity,parameters})=>({catalogId,name,variant,quantity,parameters})),soldExtinguishers:service.soldExtinguishers||[],clientSource:service.clientSource||'',registeredBy:service.registeredBy||'',registeredByRole:service.registeredByRole||'',registeredById:service.registeredById||'',plannedParts:service.plannedParts||[],hydrantHoses:service.hydrantHoses||[],id:service.id,code:service.code,date:service.date,serviceType:service.serviceType,clientName:service.clientName || '',employeeId:service.employeeId || '',employeeName:service.employeeName || '',sellerName:service.sellerName || '',closed:Boolean(service.closed),closedAt:service.closedAt || '',cancelledAt:service.cancelledAt || '',employeeCompletedAt:service.employeeCompletedAt || '',status:service.status,pausedAt:service.pausedAt || '',pauseReason:service.pauseReason || '',pauseStatus:service.pauseStatus || '',pauseIntervals:service.pauseIntervals || [],paintingQuantity:Number(service.paintingQuantity ?? (service.items || []).filter(item=>item.painted).length),paintingRecordedAt:service.paintingRecordedAt || '',notes:service.notes || '',history:service.history || [],workflow:service.workflow || null,items:(service.items || []).map(item=>({type:item.type,kg:item.kg,serial:item.serial || '',maintenanceYear:item.maintenanceYear || '',hydroYear:item.hydroYear || '',status:item.status,notes:item.notes || '',painted:Boolean(item.painted),replacedParts:item.replacedParts || [],replacementMedia:item.replacementMedia || {},history:item.history || []}))};

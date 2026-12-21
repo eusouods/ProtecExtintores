@@ -23,6 +23,7 @@ const paths = {
   chart: 'M5 19V11m6 8V5m6 14V8M3 20h18',
   dots: 'M5 12h.1M12 12h.1M19 12h.1',
   gear: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0-6v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2',
+  account: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
   out: 'M9 4H5v16h4m7-12 4 4-4 4m4-4H9',
   plus: 'M12 5v14M5 12h14',
   refresh: 'M20 11a8 8 0 1 0-2 6m2-12v6h-6'
@@ -32,6 +33,7 @@ const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${pat
 const options = [
   ['register', 'Nova ordem de serviço', 'plus'],
   ['refresh', 'Atualizar serviços', 'refresh'],
+  ['account', 'Minha conta', 'account'],
   ['theme', 'Alternar tema', 'gear'],
   ['logout', 'Sair da conta', 'out']
 ];
@@ -97,6 +99,7 @@ function show(tab) {
 }
 
 function runAction(action, role) {
+  if (action === 'account') window.openPersonalSettings();
   if (action === 'theme') root.querySelector('.theme-toggle')?.click();
   if (action === 'register') root.querySelector('[data-team-register]')?.click();
   if (action === 'refresh') {
@@ -143,7 +146,7 @@ function mount(role) {
   sidebar.className = 'sidebar team-desktop-sidebar';
   const destinations = tabs[role].filter(([id]) => id !== 'more');
   sidebar.innerHTML =
-    '<div class="brand"><span class="brand-mark"></span><span>' + String(window.db?.settings?.company || 'Painel').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) + '</span></div>' +
+    '<div class="brand"><span class="brand-mark"></span><span data-team-company></span></div>' +
     '<nav id="teamDesktopNav" aria-label="Navegação principal da equipe">' +
     destinations.map(([id, label, mark]) => `<button type="button" class="admin-nav-item" data-destination="${id}">${icon(mark)}<span>${label}</span></button>`).join('') +
     '<p class="admin-nav-title">Ações</p>' +
@@ -188,7 +191,9 @@ function sync() {
   root.dataset.teamMobilePage = current;
   const title = root.querySelector('[data-team-mobile-title] b');
   const brand = root.querySelector('.mobile-team-brand');
-  const company = window.db?.settings?.company || '';
+  const company = (typeof db !== 'undefined' ? db : window.db)?.settings?.company || '';
+  const desktopBrand = sidebar.querySelector('[data-team-company]');
+  if (desktopBrand.textContent !== (company || 'Painel')) desktopBrand.textContent = company || 'Painel';
   if (brand && brand.textContent !== company) brand.textContent = company;
   const label = tabs[role].find(([id]) => id === current)[1];
   if (title && title.textContent !== label) title.textContent = label;

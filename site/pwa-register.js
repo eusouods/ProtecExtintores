@@ -88,7 +88,9 @@
       delete db.settings.password;
       saveLocal();
       window.renderServicesPage?.();
-      toast('Serviço finalizado e comprovante liberado.');
+      const closed = db.services?.find(item => item.id === serviceId);
+      const manual = closed?.saleStockMovements?.some(item => item.status === 'manual');
+      toast(manual ? 'Ordem finalizada. Confira as saídas manuais de extintores no resumo da ordem.' : 'Serviço finalizado e comprovante liberado.');
     } catch (error) {
       toast(error.message || 'Não foi possível finalizar o serviço.');
     }

@@ -1,7 +1,7 @@
-import {recordPowder,setPainting,requestOwnership,powderCapacity} from './workshop-rules.mjs?v=protec-interface-82';
+import {recordPowder,setPainting,requestOwnership,powderCapacity} from './workshop-rules.mjs?v=protec-interface-106';
 // Shared, deterministic rules. The server is authoritative for ownership and time.
-import {PART_NAMES, cancelled, completed, missingVideos,teamBase,normalizeRegistration,registrationQuote,estimateFinance,registrationContacts} from './service-rules.mjs?v=protec-interface-82';
-import {registrationAsset,attachRegistryData} from './equipment-registry.mjs?v=protec-interface-82';
+import {PART_NAMES, cancelled, completed, missingVideos,teamBase,normalizeRegistration,registrationQuote,estimateFinance,registrationContacts} from './service-rules.mjs?v=protec-interface-106';
+import {registrationAsset,attachRegistryData} from './equipment-registry.mjs?v=protec-interface-106';
 export const uuid = value => /^[a-zA-Z0-9_-]{8,80}$/.test(String(value || ''));
 export function fail(message, status = 400) { throw Object.assign(new Error(message), {status}); }
 const text = (value, max = 3000) => String(value ?? '').trim().slice(0, max);
@@ -123,11 +123,21 @@ export function applyOperation(state, actor, op, at) {
   } else if(op.kind==='technical') {
     const index=Number(data.itemIndex), item=service.items[index];
     if(!Number.isInteger(index)||!item)fail('Equipamento não encontrado.');
-    const allowed=[...PART_NAMES,...(state.costCatalog || []).filter(x=>x.active!==false&&x.technicalPart).map(x=>x.name)];
-    if(!Array.isArray(data.parts)||data.parts.some(p=>!allowed.includes(p)))fail('Peça não cadastrada.');
+    const allowed=new Set([...PART_NAMES,...(state.costCatalog || []).filter(x=>x.active!==false&&x.technicalPart).map(x=>x.name)]);
+    if(!Array.isArray(data.parts)||data.parts.some(p=>!allowed.has(p)))fail('Peça não cadastrada.');
     const parts=[...new Set(data.parts)],old=item.replacedParts || [];
-    for(const part of parts.filter(p=>!old.includes(p))){const row=(state.inventory || []).find(x=>x.name===part&&!x.powderAgent);if(row&&Number(row.qty || 0)<1)fail('Sem estoque de '+part+'. Peça ao administrador para repor antes de registrar.');}
-    for(const part of allowed){if(old.includes(part)===parts.includes(part))continue;const stock=(state.inventory || []).find(x=>x.name===part);if(stock)stock.qty=Math.max(0,Number(stock.qty || 0)+(parts.includes(part)?-1:1))}
+    // Uma peça pode estar na lista padrão e no catálogo. Lance apenas a diferença real, uma vez.
+    const changes=[];
+    for(const part of new Set([...old,...parts])){
+      const delta=Number(old.includes(part))-Number(parts.includes(part));
+      if(!delta)continue;
+      const row=(state.inventory||[]).find(x=>x.name===part&&!x.powderAgent);
+      if(!row)continue;
+      const qty=Number(row.qty||0)+delta;
+      if(!Number.isFinite(qty)||qty<0)fail('Sem estoque de '+part+'. Peça ao administrador para repor antes de registrar.');
+      changes.push({row,qty});
+    }
+    for(const {row,qty} of changes)row.qty=qty;
     item.notes=text(data.notes);item.replacedParts=parts;
     for(const part of Object.keys(item.replacementMedia || {}))if(!parts.includes(part))delete item.replacementMedia[part];
     event('Dados técnicos registrados',`Equipamento ${index+1}: ${parts.join(', ') || 'sem troca de peças'}.`);
@@ -137,13 +147,17 @@ export function applyOperation(state, actor, op, at) {
     if(!data.media?.url)fail('Vídeo não recebido.');
     item.replacementMedia ||= {};item.replacementMedia[part]=data.media;event('Vídeo recebido',`Equipamento ${index+1}: ${part}.`);
   } else if(op.kind==='complete') {
-    const flow=stageFlow(state.settings);
-    if(flow.requireCompleteStage&&flow.employeeStages.indexOf(service.status)<flow.employeeStages.indexOf(flow.completeAt))fail('Antes de concluir, atualize a etapa até “'+flow.completeAt+'”.');
-    if(service.workshopVersion>=44&&Object.values(powderCapacity(service)).some(Boolean)&&!service.powderRecordedAt)fail('Registre o consumo de pó químico antes de concluir.');
-    if(!service.paintingRecordedAt)fail('Informe a quantidade de pinturas, inclusive zero.');
-    const missing=missingVideos(service);if(missing.length)fail('Vídeos pendentes: '+missing.join('; '));
-    service.employeeCompletedAt=at;service.status='Concluído';service.items.forEach(item=>item.status='Concluído');
-    event('Execução recebida para revisão','Dados e vídeos recebidos; aguardando aprovação administrativa.');
+    if(service.items?.length){
+      const flow=stageFlow(state.settings);
+      if(flow.requireCompleteStage&&flow.employeeStages.indexOf(service.status)<flow.employeeStages.indexOf(flow.completeAt))fail('Antes de concluir, atualize a etapa até “'+flow.completeAt+'”.');
+      if(service.workshopVersion>=44&&Object.values(powderCapacity(service)).some(Boolean)&&!service.powderRecordedAt)fail('Registre o consumo de pó químico antes de concluir.');
+      if(!service.paintingRecordedAt)fail('Informe a quantidade de pinturas, inclusive zero.');
+      const missing=missingVideos(service);if(missing.length)fail('Vídeos pendentes: '+missing.join('; '));
+    }else if(!service.soldExtinguishers?.length&&!service.hydrantHoses?.length&&!service.complementaryServices?.length){
+      fail('A ordem não possui equipamentos ou complementos.');
+    }
+    service.employeeCompletedAt=at;service.status='Concluído';(service.items||[]).forEach(item=>item.status='Concluído');
+    event('Execução recebida para revisão','Ordem concluída pela equipe. Aguardando aprovação administrativa.');
   } else fail('Operação desconhecida.');
   return service;
 }

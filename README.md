@@ -1,14 +1,15 @@
 # Painel de Extintores
 
-Sistema de manutenção e venda de extintores: site/PWA com painéis (admin, funcionário, vendedor e cliente), API na Cloudflare e app Android nativo para a equipe.
+Sistema de manutenção e fornecimento de extintores para administrador, funcionário e vendedor. A gestão das empresas é separada. A API roda na Cloudflare e há um aplicativo Android nativo para a equipe.
 
-O histórico completo de versões está em [`CHANGELOG.md`](CHANGELOG.md).
+Consulte o [guia de atualização da versão 106](VERSAO-106.md) e o [histórico de versões](CHANGELOG.md).
 
 ## Estrutura
 
 | Pasta | O que é |
 |---|---|
-| `site/` | Site e painéis (PWA). É publicado no GitHub Pages. |
+| `site/` | Painel web e PWA publicado no GitHub Pages e no Worker de interface. |
+| `frontend-cloudflare/` | Preparação dos arquivos e das rotas do Worker de interface. |
 | `api-cloudflare/` | API (Cloudflare Worker) com banco D1 e arquivos no R2. |
 | `app/` | App Android nativo da equipe (Kotlin + Jetpack Compose). |
 | `scripts/` | Testes e verificações. |
@@ -16,7 +17,7 @@ O histórico completo de versões está em [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Publicar o site
 
-Envie as alterações para a branch `main`. O workflow **Publicar painel no GitHub Pages** roda os testes e publica a pasta `site/`. Acompanhe em Actions.
+O GitHub Pages publica `site/` após os testes na branch `main`. Atualize também a API e o Worker de interface a partir da mesma revisão conforme o [roteiro de publicação](VERSAO-106.md#publicação-coordenada).
 
 ## Publicar a API (Cloudflare)
 
@@ -24,7 +25,7 @@ No PowerShell, dentro da pasta `api-cloudflare`:
 
 ```powershell
 npm.cmd ci
-npx.cmd wrangler d1 migrations apply protecextintores-db --remote
+# Aplique migrações somente se a base ainda tiver migrações pendentes.
 npx.cmd wrangler deploy
 ```
 
@@ -52,7 +53,7 @@ npx.cmd wrangler secret put MASTER_KEY
 
 Sem esse segredo, a gestão simplesmente não existe.
 
-**Painel de gestão.** Abra `https://eusouods.github.io/ProtecExtintores/gestor/` e entre com a chave. Ali você vê o total de empresas, cria empresas, renomeia, **bloqueia e reativa**, copia o link de cada uma e redefine a senha do administrador de uma empresa. A sessão fica somente na memória da página; ao recarregar, é preciso entrar novamente. Bloquear tira o acesso de todos (administrador, funcionários e clientes da loja), mas mantém os dados e o backup diário; a empresa principal não pode ser bloqueada.
+**Painel de gestão.** Abra `https://eusouods.github.io/ProtecExtintores/gestor/` e entre com a chave. Ali você vê o total de empresas, cria empresas, renomeia, **bloqueia e reativa**, copia o link de cada uma e redefine a senha do administrador de uma empresa. A sessão fica somente na memória da página; ao recarregar, é preciso entrar novamente. Bloquear tira o acesso de todos (administrador, funcionários e vendedores), mas mantém os dados e o backup diário; a empresa principal não pode ser bloqueada.
 
 **Pelo CMD**, se preferir (na raiz do projeto):
 
@@ -62,7 +63,7 @@ node scripts/criar-empresa.mjs
 node scripts/criar-empresa.mjs --listar
 ```
 
-Cada empresa abre o site pelo link `https://SEU-SITE/?empresa=endereco-da-empresa` (o navegador lembra a escolha). Sem o parâmetro, abre a empresa principal.
+O endereço `https://eusouods.github.io/ProtecExtintores/?empresa=endereco-da-empresa` seleciona a filial. Sem o parâmetro, a raiz abre a empresa principal. Ao trocar de empresa, entre novamente. O atalho de uma filial deve ser instalado a partir do link dela.
 
 **Cobrança do aluguel.** No mesmo painel:
 
@@ -73,7 +74,7 @@ Cada empresa abre o site pelo link `https://SEU-SITE/?empresa=endereco-da-empres
 - **Atraso:** passada a tolerância, a empresa é **bloqueada sozinha** e **liberada na hora** quando a cobrança atrasada for paga ou cancelada. Bloqueios feitos por você, à mão, nunca são desfeitos pelo sistema. A empresa principal nunca é cobrada nem bloqueada.
 - **Resumo:** recebido no mês, a receber no mês, em atraso e a previsão mensal.
 
-**Identidade e área pública.** Nenhuma empresa, inclusive a principal, nasce com nome, logo, CNPJ ou contatos: o dono configura esses dados em **Configurações**. A área pública fica ativa por padrão, com catálogo, pedidos e acompanhamento pelo código; a API usa a mesma configuração. O nome digitado ao criar uma empresa no painel de gestão é só a etiqueta de gestão. Na primeira vez que a API nova recebe uma requisição, o nome e o logo antigos de uma empresa já existente são limpos uma única vez, depois de guardar uma cópia em `backups/antes-identidade-neutra.json` (nunca apagada pela rotina de backups). O logo antigo da Protec está em `extras/`, fora do site, para você enviar de novo em Configurações se quiser.
+**Identidade e área pública.** Nenhuma empresa, inclusive a principal, nasce com nome, logo, CNPJ ou contatos: o dono configura esses dados em **Configurações**. O acesso é exclusivo da equipe. Loja, pedidos públicos e acompanhamento por clientes estão desativados. O login exibe o nome e o logo da empresa quando configurados. O nome digitado ao criar uma empresa no painel de gestão é só a etiqueta de gestão. Na primeira vez que a API nova recebe uma requisição, o nome e o logo antigos de uma empresa já existente são limpos uma única vez, depois de guardar uma cópia em `backups/antes-identidade-neutra.json` (nunca apagada pela rotina de backups). O logo antigo da Protec está em `extras/`, fora do site, para você enviar de novo em Configurações se quiser.
 
 Limites atuais: o app Android nativo continua apontando para a empresa principal; o pagamento é confirmado por você (não há cobrança automática por provedor de pagamentos); os planos não limitam o uso (funcionários, serviços).
 
@@ -84,22 +85,14 @@ Limites atuais: o app Android nativo continua apontando para a empresa principal
 
 ## Testes
 
-Com Node.js 22 ou mais recente, na raiz do projeto:
+Com Node.js 22.13 ou superior, Chrome ou Edge e o projeto aberto na raiz, execute o mesmo conjunto usado nos workflows.
 
 ```powershell
-node scripts/verify-site.mjs
-node scripts/verify-theme.mjs
-node scripts/test-service-rules.mjs
-node scripts/test-offline-rules.mjs
-node scripts/test-equipment-registry.mjs
-node scripts/test-backup-retention.mjs
-node scripts/test-multi-company.mjs   # isolamento entre empresas (antes: npm.cmd ci dentro de api-cloudflare)
-node scripts/test-master-panel.mjs     # painel e API de gestão de empresas
-node scripts/test-billing.mjs          # planos, cobranças, bloqueio por atraso e Pix
-node scripts/test-identity.mjs         # identidade em branco, limpeza única, logo do dono e rotas de cliente fechadas
+npm.cmd ci --prefix api-cloudflare --ignore-scripts
+node scripts/check-all.mjs
 ```
 
-`scripts/test-site-navigation.mjs` precisa do Chrome instalado. Os testes de interface que usam jsdom são opcionais e precisam da versão compatível (`npm.cmd install --no-save --package-lock=false jsdom@26.1.0` dentro de `api-cloudflare`). `scripts/test-offline-api.mjs` usa somente uma API local de testes; não aponte para dados reais.
+O teste da API de sincronização usa um servidor temporário local com dados fictícios. O comando `node scripts/check-published.mjs` é separado e só consulta os endereços públicos após o lançamento.
 
 ## Observação
 

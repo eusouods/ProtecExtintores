@@ -111,8 +111,19 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = mode === 'dark' ? '#1b1e23' : '#edf2fa';
     const appleBar=document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');if(appleBar)appleBar.content=mode==='dark'?'black-translucent':'default';
-    document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]').forEach(link=>{const icon=link.rel==='apple-touch-icon'?'icon-192':link.sizes.value==='16x16'?'favicon-16':'favicon-32';const href=new URL('./icons/'+icon+'.png?v=protec-interface-82',assetRoot).href;if(link.href!==href)link.href=href;});
-    const manifest=document.querySelector('link[rel=manifest]'),manifestHref=new URL('./manifest'+(mode==='dark'?'-dark':'')+'.webmanifest?v=protec-interface-82',assetRoot).href;if(manifest&&manifest.href!==manifestHref)manifest.href=manifestHref;
+    document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]').forEach(link=>{const icon=link.rel==='apple-touch-icon'?'icon-192':link.sizes.value==='16x16'?'favicon-16':'favicon-32';const href=new URL('./icons/'+icon+'.png?v=protec-interface-106',assetRoot).href;if(link.href!==href)link.href=href;});
+    const manifest = document.querySelector('link[rel=manifest]');
+    if (manifest && window.PROTEC_COMPANY !== '__invalid__') {
+      const slug = window.PROTEC_COMPANY || 'protec';
+      const url = new URL('./manifest'+(mode==='dark'?'-dark':'')+'.webmanifest?v=protec-interface-106', assetRoot);
+      if (slug !== 'protec') {
+        // A URL de instalação precisa ser estável inclusive após atualização do navegador.
+        const scoped = new URL(window.PROTEC_API_BASE_URL+'/api/manifest.webmanifest');
+        scoped.searchParams.set('site', assetRoot.origin);
+        scoped.searchParams.set('theme', mode);
+        if (manifest.href !== scoped.href) manifest.href = scoped.href;
+      } else if (manifest.href !== url.href) manifest.href = url.href;
+    }
     const button = document.querySelector('.theme-toggle');
     if (!button) return;
     const dark = mode === 'dark';

@@ -89,8 +89,10 @@ try {
   await send('Network.setBlockedURLs', {urls:['https://*']});
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     const networkFetch = window.fetch;
+    window.testPublicRequests = [];
     window.fetch = (input, options) => {
       const url = new URL(input instanceof Request ? input.url : input, location.href), path = url.pathname;
+      if (path.startsWith('/api/public')) window.testPublicRequests.push(path);
       if (path === '/api/public/track') return Promise.resolve(Response.json({ order: { code: url.searchParams.get('code'), kind: 'Manutenção', status: 'Recebido' } }));
       if (path.startsWith('/api/')) return Promise.resolve(Response.json({ counts: {}, services: [], balanceCents: 0 }));
       return networkFetch(input, options);
@@ -100,6 +102,19 @@ try {
   await send('Page.navigate', { url });
   await until(() => evaluate(() => document.readyState === 'complete' && Boolean(window.protecOfflineLoaded && window.openServiceDetails && window.protecClientView)), 'Módulos do site não iniciaram');
   assert.equal(await evaluate(() => typeof window.protecMotionFX?.enter), 'function', 'Componente local de movimento não abriu');
+  const skipTarget = () => evaluate(() => {
+    const link = document.querySelector('.skip-link');
+    link.focus();
+    link.click();
+    return document.activeElement.id;
+  });
+  if (await evaluate(() => window.PROTEC_FEATURES?.customerArea === false)) {
+    assert.equal(await skipTarget(), 'loginForm', 'Atalho da entrada aponta para um formulário visível');
+    assert.deepEqual(await evaluate(() => window.testPublicRequests), ['/api/public'], 'A entrada deve pedir uma só identidade, sem avaliações');
+    assert.equal(await evaluate(() => performance.getEntriesByType('resource').some(entry =>
+      /\/(fiscal-wizard|pix-provider-wizard|settings-hub)\.(css|mjs)/.test(entry.name))), false,
+    'Os assistentes são carregados ao abrir Configurações');
+  }
 
   const offlineCheck = await evaluate(async () => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
@@ -445,16 +460,59 @@ try {
   assert.match(reduced.text, /R\$\s100,00/);
   assert.equal(reduced.animated, false);
   assert.equal(await evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.equal(await skipTarget(), 'content');
+  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+  for (const section of ['services', 'parts', 'users', 'inventory']) {
+    await evaluate(key => go(key), section);
+    await until(() => show('#pageTabs [aria-current="page"][data-go="' + section + '"]'), 'Abas de ' + section);
+    assert.equal(await evaluate(() => [...document.querySelectorAll('#pageTabs button')].every(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.left >= -1 && rect.right <= innerWidth + 1 && rect.width > 0 && el.scrollWidth <= el.clientWidth + 1;
+    })), true, 'Todas as abas devem ficar legíveis em 320 px em ' + section);
+    if (section === 'parts') {
+      const prices = await evaluate(() => [...document.querySelectorAll('.input-money input')].map(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el.previousElementSibling);
+        return { name: el.getAttribute('aria-label'), lines: range.getClientRects().length };
+      }));
+      assert.ok(prices.length && prices.every(field => field.name && field.lines === 1));
+      assert.equal(new Set(prices.map(field => field.name)).size, prices.length, 'Cada preço deve identificar a peça');
+    }
+    if (section === 'users') {
+      const fields = await evaluate(() => [...document.querySelectorAll('#content form :is(input,select):not([type=hidden])')]
+        .map(el => el.labels?.[0]?.textContent.trim()));
+      assert.ok(fields.length >= 6 && fields.every(Boolean), 'Campos de acesso da equipe precisam de rótulos associados');
+    }
+    if (section === 'inventory') {
+      await until(() => show('.stock-table [aria-pressed=true] small'), 'O item selecionado do estoque não abriu');
+      const colors = await evaluate(() => {
+        const row = document.querySelector('.stock-table [aria-pressed=true]').closest('tr');
+        return [row.querySelector('small'), row.querySelector('td:last-child')].map(cell =>
+          [getComputedStyle(cell).color, getComputedStyle(cell.closest('td')).backgroundColor]);
+      });
+      for (const pair of colors) assert.ok(contrastRatio(...pair) >= 4.5, 'Baixo contraste no estoque ' + pair);
+    }
+  }
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
   for (const role of ['employee', 'seller']) {
     await evaluate(role => {
       localStorage.removeItem('protecextintores_session');
       localStorage.setItem('protecextintores_role', role);
+      db.settings.company = 'Empresa de teste';
       if (role === 'employee') renderEmployeePortal('Conta de teste', []);
       else renderSellerPortal({ username:'Conta de teste', products:[], orders:[], services:[] });
     }, role);
     const selector = `.team-mobile-bar[data-role=${role}] [data-destination=orders]`;
     await until(() => show(selector), 'Menu da equipe não abriu');
+    assert.equal(await skipTarget(), 'teamMainContent');
+    assert.deepEqual(await evaluate(() => ['.mobile-team-brand','[data-team-company]'].map(selector =>
+      document.querySelector(selector).textContent)), ['Empresa de teste','Empresa de teste']);
+    assert.equal(await evaluate(() => !!document.querySelector('#teamDesktopNav [data-option=account]')), true);
+    await click('.team-mobile-bar [data-destination=more]');
+    await click('#teamMobileMore [data-option=account]');
+    await until(() => show('#accountUsername'), 'Minha conta indisponível para ' + role);
+    await evaluate(() => closeModal());
     if (role==='seller') {
       await until(()=>evaluate(()=>Boolean(document.querySelector('link[href*="seller-material.css"]')?.sheet)), 'Estilos de vendas não carregaram');
       const visible=await evaluate(()=>{const main=document.querySelector('#employeePortal[data-team-mobile-role="seller"] .seller-dashboard');const r=main.getBoundingClientRect();return r.width>0&&r.left>=-1&&r.right<=innerWidth+1});

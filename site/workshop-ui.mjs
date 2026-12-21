@@ -1,6 +1,11 @@
-import {openInventoryEntry} from './inventory-ui.mjs?v=protec-interface-82';
-import {registrationCatalog,complementDefinitions,billingOwner} from './service-rules.mjs?v=protec-interface-82';
-import {PRICE_SOURCES,minimumRate,minimumSaleRate,saleMinimumKey,equipmentKey,powderCapacity,powderEntryReversal} from './workshop-rules.mjs?v=protec-interface-82';
+async function openInventoryEntry(options) {
+  try {
+    const inventory = await import('./inventory-ui.mjs?v=protec-interface-106');
+    if (window.page === 'workshop') return inventory.openInventoryEntry(options);
+  } catch { window.toast('Não foi possível carregar o estoque. Tente novamente.'); }
+}
+import {registrationCatalog,complementDefinitions,billingOwner} from './service-rules.mjs?v=protec-interface-106';
+import {PRICE_SOURCES,minimumRate,minimumSaleRate,saleMinimumKey,equipmentKey,powderCapacity,powderEntryReversal} from './workshop-rules.mjs?v=protec-interface-106';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const when=v=>v?new Date(v).toLocaleString('pt-BR'):'—';

@@ -1,4 +1,4 @@
-import {normalizeFiscalSetup,readFiscalSetup,FISCAL_STATES} from './fiscal-setup.mjs?v=protec-interface-82';
+import {normalizeFiscalSetup,readFiscalSetup,FISCAL_STATES} from './fiscal-setup.mjs?v=protec-interface-106';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const steps=['Empresa','Endereço','Informações fiscais','Emissor e revisão'];
