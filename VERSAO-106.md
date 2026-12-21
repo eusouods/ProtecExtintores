@@ -4,6 +4,9 @@ Esta entrega atualiza o site e a API. A instalação da base atual não precisa 
 
 ## Antes da atualização
 
+- O [painel](https://eusouods.github.io/ProtecExtintores/) e o [gestor](https://eusouods.github.io/ProtecExtintores/gestor/) ficam exclusivamente no GitHub Pages. A Cloudflare continua responsável pela API e pelos dados. A rota `/gestor` da API redireciona para o GitHub Pages.
+- O antigo Worker de interface será desativado. Antes da troca, sincronize os envios e salve os rascunhos importantes em cada aparelho no endereço antigo. O navegador separa o armazenamento por domínio. Rascunhos e envios locais não migram automaticamente para o GitHub Pages.
+- No cartão da empresa, **Abrir site** e **Copiar link** usam o mesmo endereço do GitHub Pages. Atualize os favoritos e os atalhos instalados. Para a matriz, use a raiz do painel. Para uma filial, mantenha o parâmetro `?empresa=nome-da-filial` do link copiado.
 - Confira os envios pendentes de cada aparelho e finalize ou anote os rascunhos importantes. No navegador, abra **Dados e backup** e salve o arquivo completo com senha. Guarde-o em local independente do provedor. A tarefa diária guarda o estado da empresa e não substitui o arquivo com acessos e mídias.
 - O navegador passa a usar uma base local separada por empresa e o ID da conta. A base antiga é mantida no aparelho. Seus rascunhos não são importados automaticamente porque não há confirmação de qual empresa os criou. Não limpe o armazenamento antes de conferir as pendências.
 - Em **Configurações**, informe o nome da empresa, a cidade e a chave Pix. Se o vendedor já tiver um acerto pendente, reabra o mesmo acerto e confira o recebedor. Não crie uma segunda cobrança.
@@ -31,11 +34,11 @@ O comando prepara os arquivos do gestor e da interface, verifica a sintaxe e exe
 
 ## Publicação coordenada
 
-Use a mesma revisão nos três destinos. Os comandos abaixo são para o responsável pela publicação. As credenciais de Cloudflare e GitHub ficam fora do projeto.
+Use a mesma revisão para a API e o GitHub Pages. As credenciais de Cloudflare e GitHub ficam fora do projeto.
 
 1. Após os testes, publique a API dentro de `api-cloudflare` com `npx.cmd wrangler deploy`. Preserve o D1, o R2 e os segredos atuais. Confirme o campo `panelRelease` igual a 106 em `/api/capabilities`.
-2. Para a interface Cloudflare, em uma cópia limpa na raiz, execute `node frontend-cloudflare/prepare-assets.mjs`. A pasta gerada precisa ser nova. Depois, dentro de `frontend-cloudflare`, execute `..\api-cloudflare\node_modules\.bin\wrangler.cmd deploy`. A pasta `.assets` é gerada a partir de `site/` e não deve ser enviada ao Git.
-3. Publique a mesma revisão no GitHub Pages pelo fluxo atual da branch `main`. O workflow executa a mesma suíte local antes de publicar. Este fluxo, sozinho, não atualiza os dois Workers.
-4. Na raiz, rode `node scripts/check-published.mjs`. Essa verificação de leitura compara a versão da API e os arquivos públicos dos dois endereços com a cópia local. Se houver divergência, confira os deployments antes de distribuir atalhos.
+2. Publique a mesma revisão no GitHub Pages pelo fluxo da branch `main`. O workflow executa a suíte de testes antes de publicar o painel e o gestor. A atualização da API é independente.
+3. Na raiz, rode `node scripts/check-published.mjs` para comparar a versão da API e os arquivos públicos do GitHub Pages com a cópia local. Confira os links da matriz e das filiais antes de distribuir os novos atalhos.
+4. Na transição, após conferir as pendências e o acesso pelo GitHub Pages, desative o acesso público ao antigo Worker de interface. Mantenha o Worker da API ativo.
 
 A versão do aplicativo Android nativo é independente. Os testes em navegador usam dimensões móveis simuladas e não substituem a instalação em aparelho físico.

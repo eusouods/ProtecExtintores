@@ -43,16 +43,15 @@ await test('Exclusão definitiva é isolada e exige confirmação', async () => 
   await must(call('/t/exclusao-teste/api/public'), 404);
 });
 
-await test('Página: é servida com cabeçalhos de segurança e nunca como HTML solto de dados', async () => {
-  const r = await call('/api/master/painel');
-  assert.equal(r.status, 200); assert.match(r.headers.get('Content-Type'), /text\/html/);
-  const csp = r.headers.get('Content-Security-Policy'), nonce = csp.match(/script-src 'nonce-([^']+)'/)[1];
-  assert.ok(r.data.includes('<script nonce="' + nonce + '">') && r.data.includes('<style nonce="' + nonce + '">'));
-  assert.match(csp, /default-src 'none'/); assert.match(csp, /frame-ancestors 'none'/); assert.match(csp, /connect-src 'self'/);
-  assert.equal(r.headers.get('Cache-Control'), 'no-store'); assert.equal(r.headers.get('X-Frame-Options'), 'DENY');
-  assert.ok(!r.data.includes(KEY), 'a chave nunca aparece na página');
-  const second = await call('/api/master/painel');
-  assert.notEqual(second.headers.get('Content-Security-Policy'), csp, 'nonce muda a cada abertura');
+await test('O endereço antigo encaminha ao gestor do GitHub Pages sem transmitir parâmetros', async () => {
+  for (const path of ['/api/master/painel', '/api/master/painel/?origem=antiga']) {
+    const r = await call(path);
+    assert.equal(r.status, 302);
+    assert.equal(r.headers.get('Location'), 'https://eusouods.github.io/ProtecExtintores/gestor/');
+    assert.equal(r.headers.get('Referrer-Policy'), 'no-referrer');
+    assert.equal(r.headers.get('Cache-Control'), 'no-store');
+    assert.equal(r.data, '');
+  }
 });
 await test('Página: o script não usa nenhuma forma de inserir HTML e tem sintaxe válida', () => {
   const js = renderPanel('x').match(/<script nonce="x">([\s\S]*)<\/script>/)[1];
@@ -85,7 +84,7 @@ await test('Visão geral: resumo, empresa principal com números e link do site'
   env.SITE_URL = 'https://site.exemplo/painel/';
   try {
     const custom = await must(call('/api/master/companies', { bearer: token }));
-    assert.equal(custom.siteUrl, env.SITE_URL, 'configuração explícita mantém prioridade');
+    assert.equal(custom.siteUrl, r.siteUrl, 'SITE_URL antigo não altera os links das empresas');
   } finally { delete env.SITE_URL; }
   const [principal] = r.companies;
   assert.equal(principal.slug, 'protec'); assert.equal(principal.is_principal, true);

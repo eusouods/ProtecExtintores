@@ -1,7 +1,6 @@
 // Gestão de empresas (Etapas 1 e 2). Tudo aqui é protegido pela chave de gestão (segredo MASTER_KEY).
 // Sem esse segredo (ou com menos de 16 caracteres) nada disto existe: toda rota responde "não encontrado".
-import { BASE_COMPANY_ID, TENANT_TABLES, baseCompany, buildTenantEnv, ensureCompanies, listCompanies, provisionCompanyTables } from './tenancy.mjs';
-import { panelHeaders, renderPanel } from './master-panel.mjs';
+import { BASE_COMPANY_ID, PAGES_URL, TENANT_TABLES, baseCompany, buildTenantEnv, ensureCompanies, listCompanies, provisionCompanyTables } from './tenancy.mjs';
 import { BillingError, billingOverview, cancelInvoice, companyBillingDetail, createInvoice, createPlan, ensureBilling, getSettings, listPlans, markPaid, reconcileCompany, runBilling, saveBilling, saveSettings, updatePlan } from './billing.mjs';
 
 const RESERVED_SLUGS = new Set(['api', 'media', 't', 'master', 'admin', 'www', 'app', 'static', 'site', 'login', 'painel']);
@@ -10,7 +9,6 @@ const SESSIONS_DDL = 'CREATE TABLE IF NOT EXISTS master_sessions(token_hash TEXT
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
 const notFound = () => reply({ error: 'Não encontrado' }, 404);
-const count = value => Array.isArray(value) ? value.length : 0;
 
 async function startSession(env, deps) {
   await env.DB.prepare(SESSIONS_DDL).run();
@@ -49,20 +47,33 @@ async function statsOf(env, company) {
   if (company.status !== 'active' && company.status !== 'suspended') return null;
   try {
     const tenant = buildTenantEnv(env, company);
-    const row = await tenant.DB.prepare('SELECT data,updated_at FROM app_state WHERE id=1').first();
-    if (!row) return null;
-    const state = JSON.parse(row.data);
-    const admin = await tenant.DB.prepare('SELECT username FROM admin_auth WHERE id=1').first();
-    return { clients: count(state.clients), services: count(state.services), employees: count(state.employees), updatedAt: row.updated_at, adminUsername: admin?.username || '' };
+    // Uma consulta por empresa. O estado completo fica no banco.
+    return await tenant.DB.prepare(`SELECT
+      coalesce(json_array_length(data, '$.clients'), 0) AS clients,
+      coalesce(json_array_length(data, '$.services'), 0) AS services,
+      coalesce(json_array_length(data, '$.employees'), 0) AS employees,
+      updated_at AS updatedAt,
+      coalesce((SELECT username FROM admin_auth WHERE id=1), '') AS adminUsername
+      FROM app_state WHERE id=1`).first();
   } catch (error) { console.error('Estatísticas indisponíveis para', company.slug, error); return null; }
 }
 
 async function overview(env) {
-  const companies = await listCompanies(env), billing = await billingOverview(env, companies), out = [];
-  for (const c of companies) out.push({ ...c, is_principal: c.id === BASE_COMPANY_ID, stats: await statsOf(env, c), billing: billing.perCompany.get(c.id) ?? null });
+  const companies = await listCompanies(env);
+  const stats = [];
+  async function readStats() {
+    // Limita a quatro leituras simultâneas sem alterar a ordem da lista.
+    for (let i = 0; i < companies.length; i += 4) {
+      stats.push(...await Promise.all(companies.slice(i, i + 4).map(c => statsOf(env, c))));
+    }
+  }
+  const [billing] = await Promise.all([billingOverview(env, companies), readStats()]);
+  const out = companies.map((c, i) => ({
+    ...c, is_principal: c.id === BASE_COMPANY_ID, stats: stats[i], billing: billing.perCompany.get(c.id) ?? null
+  }));
   const summary = { total: out.length, active: 0, suspended: 0, archived: 0, failed: 0, billing: billing.summary };
   for (const c of out) { if (c.status === 'active') summary.active++; else if (c.status === 'suspended') summary.suspended++; else if (c.status === 'archived') summary.archived++; else summary.failed++; }
-  return { summary, today: billing.today, siteUrl: env.SITE_URL || 'https://eusouods.github.io/ProtecExtintores/', companies: out };
+  return { summary, today: billing.today, siteUrl: PAGES_URL, companies: out };
 }
 
 const validName = name => name.length >= 2 && name.length <= 80;
@@ -173,8 +184,9 @@ export async function handleMaster(request, env, deps) {
   const url = new URL(request.url), path = url.pathname.replace(/\/+$/, ''), method = request.method;
 
   if (path === '/api/master/painel' && method === 'GET') {
-    const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
-    return new Response(renderPanel(nonce), { status: 200, headers: panelHeaders(nonce) });
+    return new Response(null, { status: 302, headers: {
+      Location: PAGES_URL + 'gestor/', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'
+    } });
   }
 
   if (path === '/api/master/login' && method === 'POST') {

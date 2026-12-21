@@ -48,6 +48,12 @@ assert.equal(d.querySelectorAll('dialog').length,1,'uma falha de cópia deve man
 assert.doesNotMatch(d.querySelector('dialog').textContent,/já foi copiada/);
 submit(d.querySelector('dialog form'));await until(()=>!d.querySelector('dialog'),'fechar credenciais');
 const card=()=>[...d.querySelectorAll('.company')].find(c=>c.textContent.includes('empresa-teste'));
+const branchSite = 'https://eusouods.github.io/ProtecExtintores/?empresa=empresa-teste';
+assert.equal([...card().querySelectorAll('a')].find(a=>a.textContent==='Abrir site').href,branchSite);
+let copied='';
+w.navigator.clipboard.writeText=async value=>{copied=value};
+button(card(),'Copiar link').click();
+await until(()=>copied===branchSite,'copiar endereço da filial no GitHub Pages');
 const search=d.querySelector('#company-search'),status=d.querySelector('#company-status');
 search.value='EMPRESA-TESTE';search.dispatchEvent(new w.Event('input'));
 assert.equal(d.querySelectorAll('.company:not([hidden])').length,1);

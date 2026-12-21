@@ -6,6 +6,7 @@ let JSDOM;
 try { ({ JSDOM } = createRequire(new URL('../api-cloudflare/package.json', import.meta.url))('jsdom')); }
 catch { console.log('jsdom não está instalado: teste da página ignorado (veja o comando no topo deste arquivo).'); process.exit(0); }
 import assert from 'node:assert/strict';
+import {renderPanel} from '../api-cloudflare/src/master-panel.mjs';
 import worker from '../api-cloudflare/src/index.js';
 import { makeD1, makeR2 } from './lib/fake-cloudflare.mjs';
 const KEY='chave-de-gestao-de-teste-123456';
@@ -14,10 +15,8 @@ const ctx={waitUntil:p=>p};
 const origErr=console.error; console.error=(...a)=>{if(!/ExperimentalWarning/.test(a.join(' ')))origErr(...a)};
 // a empresa principal já tem dados em produção
 await worker.fetch(new Request('https://api.teste/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'admin',password:'Senha-Principal-123'})}),env,ctx);
-const page=await worker.fetch(new Request('https://api.teste/api/master/painel'),env,ctx);
-const html=await page.text();
-const csp=page.headers.get('Content-Security-Policy');
-const dom=new JSDOM(html,{runScripts:'dangerously',url:'https://api.teste/api/master/painel',pretendToBeVisual:true,beforeParse(w){
+const html=renderPanel('mock-gestor');
+const dom=new JSDOM(html,{runScripts:'dangerously',url:'https://eusouods.github.io/ProtecExtintores/gestor/',pretendToBeVisual:true,beforeParse(w){
   w.fetch=(u,o={})=>worker.fetch(new Request(new URL(u,'https://api.teste'),o),env,ctx);
   w.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};
   w.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open')};
@@ -81,7 +80,7 @@ await until(()=>card()?.querySelector('h2').textContent==='Extintores do Sul','r
 
 // 5. copiar link
 cbtn('Copiar link').click(); await until(()=>w.__copied,'link copiado');
-assert.equal(w.__copied,'https://site.teste/app/?empresa=sul-extintores'); step('copiar link: '+w.__copied);
+assert.equal(w.__copied,'https://eusouods.github.io/ProtecExtintores/?empresa=sul-extintores'); step('copiar link: '+w.__copied);
 const open=[...card().querySelectorAll('a')].find(a=>a.textContent==='Abrir site'); assert.equal(open.getAttribute('href'),w.__copied); assert.equal(open.getAttribute('rel'),'noopener noreferrer'); step('abrir site aponta para o mesmo link, com rel seguro');
 
 // 6. bloquear / reativar
@@ -166,5 +165,5 @@ cbtn('Renomear').click(); await until(()=>d.querySelector('dialog[open]'),'renom
 await until(()=>d.getElementById('key'),'voltou ao login'); assert.match(d.querySelector('.error').textContent,/Sessão expirada/); step('sessão expirada leva de volta ao login com aviso');
 type(d.getElementById('key'),KEY); submit(d.querySelector('form.login')); await until(()=>d.querySelector('.cards'),'painel de novo');
 btn('Sair').click(); await until(()=>d.getElementById('key'),'saiu'); assert.equal(w.sessionStorage.getItem('protec_master_token'),null); step('sair apaga a sessão e volta ao login');
-console.log('\n'+ok+' verificações da página passaram. CSP usada: '+csp.slice(0,60)+'…');
+console.log('\n'+ok+' verificações da página passaram.');
 process.exit(0);

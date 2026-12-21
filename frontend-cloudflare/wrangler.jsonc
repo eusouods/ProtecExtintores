@@ -1,6 +1,8 @@
 {
   "$schema": "../api-cloudflare/node_modules/wrangler/config-schema.json",
   "name": "painel-extintores",
+  "workers_dev": false,
+  "preview_urls": false,
   "main": "worker.js",
   "compatibility_date": "2026-12-08",
   "assets": {

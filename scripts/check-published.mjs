@@ -6,7 +6,7 @@ const normalized=s=>s.replaceAll('\r\n','\n').trimEnd();
 const local=file=>normalized(readFileSync(resolve(site,file),'utf8'));
 const release=Number(local('sw.js').match(/\bVERSION=(\d+)/)[1]);
 const api=local('config.js').match(/PROTEC_API_BASE_URL\s*=\s*['"]([^'"]+)['"]/)[1];
-const files=['index.html','app-features.js','config.js','sw.js','offline-services.mjs','operations-ui.mjs','service-rules.mjs','panel-loaders.mjs','theme-mode.js'];
+const files=['index.html','gestor/index.html','gestor/gestor.js','gestor/gestor.css','app-features.js','config.js','sw.js','offline-services.mjs','operations-ui.mjs','service-rules.mjs','panel-loaders.mjs','theme-mode.js'];
 async function read(url){
   const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});
   if(!r.ok) throw Error('HTTP '+r.status);
@@ -19,7 +19,8 @@ async function check(url,match){
   }catch(error){console.error('Confira',url,error.message);process.exitCode=1;}
 }
 await check(api+'/api/capabilities',s=>JSON.parse(s).panelRelease===release);
-for(const origin of ['https://eusouods.github.io/ProtecExtintores/','https://painel-extintores.eusouods.workers.dev/']){
+const origin='https://eusouods.github.io/ProtecExtintores/';
+{
   for(const file of files){
     await check(new URL(file==='index.html'?'./':file,origin).href,s=>s===local(file));
   }

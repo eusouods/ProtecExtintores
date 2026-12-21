@@ -101,18 +101,14 @@ await test('Empresa inexistente, suspensa ou com defeito', async () => {
   env.DB.raw.exec("UPDATE companies SET status='active' WHERE slug='empresa-c'");
   await must(call('/t/empresa-c/api/capabilities'));
 });
-await test('Links de empresas usam GitHub por padrão e respeitam SITE_URL configurado', async () => {
-  let response = await call('/t/empresa-b/');
-  assert.equal(response.status, 302);
-  assert.equal(response.headers.get('Location'), 'https://eusouods.github.io/ProtecExtintores/?empresa=empresa-b');
-  env.SITE_URL = 'https://site.exemplo/painel/?origem=externa';
+await test('Matriz e filial usam o GitHub Pages até com SITE_URL legado', async () => {
+  env.SITE_URL = 'https://site.exemplo/painel/?origem=externa#inicio';
   try {
-    response = await call('/t/empresa-b/');
-    assert.equal(response.status, 302);
-    assert.equal(response.headers.get('Location'), 'https://site.exemplo/painel/?origem=externa&empresa=empresa-b');
-    env.SITE_URL = 'https://site.exemplo/painel/?origem=externa#inicio';
-    response = await call('/t/empresa-b/');
-    assert.equal(response.headers.get('Location'), 'https://site.exemplo/painel/?origem=externa&empresa=empresa-b#inicio');
+    for (const [slug, suffix] of [['protec', ''], ['empresa-b', '?empresa=empresa-b']]) {
+      const response = await call('/t/' + slug + '/');
+      assert.equal(response.status, 302);
+      assert.equal(response.headers.get('Location'), 'https://eusouods.github.io/ProtecExtintores/' + suffix);
+    }
   } finally { delete env.SITE_URL; }
 });
 

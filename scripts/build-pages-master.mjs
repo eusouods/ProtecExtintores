@@ -3,7 +3,7 @@ import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {renderPanel} from '../api-cloudflare/src/master-panel.mjs';
 
-// A origem visual e os fluxos continuam sendo mantidos no painel da API.
+// O modelo é compartilhado com os testes de interação do gestor.
 // O Pages entrega arquivos estáticos; a API e seus dados permanecem separados.
 const input=renderPanel('nonce-geracao');
 const style=input.match(/<style nonce="nonce-geracao">([\s\S]*?)<\/style>/)?.[1];
@@ -20,7 +20,6 @@ replaceOne("  try { token = sessionStorage.getItem('protec_master_token') || '';
 replaceOne("  function forget() { token = ''; try { sessionStorage.removeItem('protec_master_token'); } catch {} }", "  function forget() { token = ''; }");
 replaceOne("        token = result.token; try { sessionStorage.setItem('protec_master_token', token); } catch {}", "        token = result.token;");
 replaceOne("document.querySelector('style[nonce]')?.sheet", "document.querySelector('#manager-style')?.sheet");
-replaceOne("  const siteLink = c => { if (c.is_principal) return data.siteUrl; return data.siteUrl + (data.siteUrl.includes('?') ? '&' : '?') + 'empresa=' + encodeURIComponent(c.slug); };", "  const siteLink = c => 'https://eusouods.github.io/ProtecExtintores/' + (c.is_principal ? '' : '?empresa=' + encodeURIComponent(c.slug));");
 replaceOne("(() => {\n  const app =", "(() => {\n  if (window.top !== window.self) { document.body.textContent = 'Abra o gestor diretamente em uma aba.'; return; }\n  const app =");
 
 // Complementos do Pages, dentro do mesmo escopo do painel e sem scripts inline.

@@ -1,6 +1,5 @@
-// Página de gestão de empresas (Etapa 2). É servida pela própria API em /api/master/painel,
-// então fala com a API no mesmo endereço (sem CORS) e não passa pelo site público nem pelo
-// aplicativo offline. Tudo é montado com textContent: nenhum dado vindo da API entra como HTML.
+// Modelo estático do gestor publicado no GitHub Pages.
+import { PAGES_URL } from './tenancy.mjs';
 
 const STYLE = `
 :root{color-scheme:light;--bg:#f5f8fc;--card:#fff;--field:#edf3f9;--line:#c6d3df;--text:#172534;--muted:#526474;--gold:#145c99;--on-primary:#fff;--soft:#dfebf9;--ok:#17633f;--ok-bg:#dff5e8;--bad:#aa2e24;--bad-bg:#ffebe8;--shadow:0 10px 30px rgba(31,64,94,.06);--ease:cubic-bezier(.2,0,0,1)}
@@ -219,7 +218,7 @@ const SCRIPT = `
     return dlg;
   }
 
-  const siteLink = c => { if (c.is_principal) return data.siteUrl; return data.siteUrl + (data.siteUrl.includes('?') ? '&' : '?') + 'empresa=' + encodeURIComponent(c.slug); };
+  const siteLink = c => '${PAGES_URL}' + (c.is_principal ? '' : '?empresa=' + encodeURIComponent(c.slug));
 
   async function copy(text, done = 'Copiado', showFallback = true) {
     try { await navigator.clipboard.writeText(text); toast(done); return true; }
@@ -368,16 +367,4 @@ const SCRIPT = `
 
 export function renderPanel(nonce) {
   return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Gestão de empresas</title><style nonce="' + nonce + '">' + STYLE + '</style></head><body><main id="app"></main><script nonce="' + nonce + '">' + SCRIPT + '</script></body></html>';
-}
-
-export function panelHeaders(nonce) {
-  return {
-    'Content-Type': 'text/html; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'Content-Security-Policy': "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'nonce-" + nonce + "'; connect-src 'self'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
-    'Referrer-Policy': 'no-referrer',
-    'X-Robots-Tag': 'noindex, nofollow'
-  };
 }

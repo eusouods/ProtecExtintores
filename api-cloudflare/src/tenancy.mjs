@@ -11,6 +11,7 @@
 // exista um erro de programação em alguma consulta.
 
 export const BASE_COMPANY_ID = 1;
+export const PAGES_URL = 'https://eusouods.github.io/ProtecExtintores/';
 export const DEFAULT_SLUG = 'protec';
 
 // Tabelas que existem uma vez POR EMPRESA.
@@ -246,9 +247,9 @@ export async function resolveCompany(request, env) {
   if (company.status === 'suspended') return fail('O acesso desta empresa está suspenso.', 403);
   if (company.status === 'archived') return fail('Esta empresa está arquivada.', 403);
   if (company.status !== 'active') return fail('Empresa indisponível no momento.', 503);
-  if (rest === '/' && company.id !== BASE_COMPANY_ID) {
-    const site = new URL(env.SITE_URL || 'https://eusouods.github.io/ProtecExtintores/');
-    site.searchParams.set('empresa', company.slug);
+  if (rest === '/') {
+    const site = new URL(PAGES_URL);
+    if (company.id !== BASE_COMPANY_ID) site.searchParams.set('empresa', company.slug);
     return { response: Response.redirect(site.toString(), 302) };
   }
   url.pathname = rest;

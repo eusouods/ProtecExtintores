@@ -4,12 +4,15 @@ Sistema de manutenção e fornecimento de extintores para administrador, funcion
 
 Consulte o [guia de atualização da versão 106](VERSAO-106.md) e o [histórico de versões](CHANGELOG.md).
 
+O [painel da equipe](https://eusouods.github.io/ProtecExtintores/) e a [gestão de empresas](https://eusouods.github.io/ProtecExtintores/gestor/) ficam exclusivamente no GitHub Pages. A Cloudflare atende somente a API e seus serviços de dados. A antiga rota `/gestor` da API redireciona para o gestor no GitHub Pages.
+
+Antes da desativação do antigo Worker de interface, confira as pendências em cada aparelho. Os rascunhos locais não passam de um domínio para outro. No gestor, use **Copiar link** para atualizar os favoritos da equipe ou **Abrir site** para instalar o atalho da empresa selecionada.
+
 ## Estrutura
 
 | Pasta | O que é |
 |---|---|
-| `site/` | Painel web e PWA publicado no GitHub Pages e no Worker de interface. |
-| `frontend-cloudflare/` | Preparação dos arquivos e das rotas do Worker de interface. |
+| `site/` | Painel web, PWA e gestor de empresas publicados no GitHub Pages. |
 | `api-cloudflare/` | API (Cloudflare Worker) com banco D1 e arquivos no R2. |
 | `app/` | App Android nativo da equipe (Kotlin + Jetpack Compose). |
 | `scripts/` | Testes e verificações. |
@@ -17,7 +20,7 @@ Consulte o [guia de atualização da versão 106](VERSAO-106.md) e o [histórico
 
 ## Publicar o site
 
-O GitHub Pages publica `site/` após os testes na branch `main`. Atualize também a API e o Worker de interface a partir da mesma revisão conforme o [roteiro de publicação](VERSAO-106.md#publicação-coordenada).
+O GitHub Pages publica `site/` após os testes na branch `main`. Atualize a API a partir da mesma revisão conforme o [roteiro de publicação](VERSAO-106.md#publicação-coordenada).
 
 ## Publicar a API (Cloudflare)
 
@@ -53,7 +56,7 @@ npx.cmd wrangler secret put MASTER_KEY
 
 Sem esse segredo, a gestão simplesmente não existe.
 
-**Painel de gestão.** Abra `https://eusouods.github.io/ProtecExtintores/gestor/` e entre com a chave. Ali você vê o total de empresas, cria empresas, renomeia, **bloqueia e reativa**, copia o link de cada uma e redefine a senha do administrador de uma empresa. A sessão fica somente na memória da página; ao recarregar, é preciso entrar novamente. Bloquear tira o acesso de todos (administrador, funcionários e vendedores), mas mantém os dados e o backup diário; a empresa principal não pode ser bloqueada.
+Abra a [gestão de empresas](https://eusouods.github.io/ProtecExtintores/gestor/) e entre com a chave. Ali você vê o total de empresas, cria empresas, renomeia, **bloqueia e reativa**, copia o link de cada uma e redefine a senha do administrador de uma empresa. A sessão fica somente na memória da página. Ao recarregar, é preciso entrar novamente. Bloquear tira o acesso de todos (administrador, funcionários e vendedores), mas mantém os dados e o backup diário. A empresa principal não pode ser bloqueada.
 
 **Pelo CMD**, se preferir (na raiz do projeto):
 

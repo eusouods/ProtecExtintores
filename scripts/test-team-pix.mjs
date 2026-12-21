@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import worker from '../api-cloudflare/src/index.js';
 import {handleTeamBilling} from '../api-cloudflare/src/team-billing.mjs';
+import {pixPayload} from '../api-cloudflare/src/billing.mjs';
 import {makeD1, makeR2} from './lib/fake-cloudflare.mjs';
 
 const api='https://api.example.test', password='Teste-Local-Equipe-2026';
@@ -77,6 +78,45 @@ assert.equal((await call(team,seller)).balanceCents,group.amountCents);
 await call(adminBills,admin,{...owner,action:'settle',billId:created.id,reference:'Conferência simulada'});
 assert.equal((await call(team,seller)).balanceCents,0);
 await call(team,seller,lookup,409);
+
+// Antes da versão 106 o acerto era salvo com o código antes de falhar ao
+// desenhar o QR. Simule duas semanas já fechadas, ainda sem confirmação.
+const legacy=JSON.parse((await env.DB.prepare('SELECT data FROM app_state WHERE id=1').first()).data);
+const weekly=[];
+for(const [dueDate,amountCents] of [['2026-12-04',11600],['2026-12-11',25148]]){
+  const id='acerto-'+dueDate, txid='T'+dueDate.replaceAll('-',''), policy={mode:'weekly',weekday:5};
+  const service=structuredClone(legacy.services.find(s=>s.id===order.id));
+  service.id='os-'+dueDate;
+  service.code='OS'+amountCents;
+  Object.assign(service.finance,{payer:owner,policy,dueDate,revenueCents:amountCents,settlementId:id,payment:{status:'pending'}});
+  const merchant='Oficina Anterior';
+  const payload=pixPayload({key:'antigo@example.invalid',name:merchant,city:'Campinas',amountCents,txid});
+  const bill={id,txid,policy,payer:owner,dueDate,amountCents,merchant,payload,status:'pending',
+    createdAt:dueDate+'T16:00:00Z',createdBy:'vendedor',orders:[{id:service.id,code:service.code,amountCents}]};
+  legacy.services.push(service);
+  legacy.teamBills.push(bill);
+  weekly.push(bill);
+}
+await env.DB.prepare('UPDATE app_state SET data=? WHERE id=1').bind(JSON.stringify(legacy)).run();
+const prior=await call(team,seller);
+assert.equal(prior.balanceCents,36748);
+const beforeReopen=await state();
+for(const bill of weekly){
+  const selection={...owner,action:'pix',billId:bill.id};
+  for(const result of [await call(team,seller,selection),await call(adminBills,admin,selection)]){
+    for(const key of ['id','txid','amountCents','merchant','payload','status']) assert.equal(result[key],bill[key]);
+    assert.equal(result.policy.mode,'weekly');
+    assert.ok(result.payload.includes((bill.amountCents/100).toFixed(2)));
+    assert.match(result.qr,/^data:image\/svg\+xml;base64,/);
+  }
+}
+const afterReopen=await state(), current=await call(team,seller);
+assert.deepEqual(afterReopen.teamBills,beforeReopen.teamBills);
+assert.deepEqual(afterReopen.services,beforeReopen.services);
+assert.equal(current.balanceCents,prior.balanceCents);
+assert.equal(current.paidCents,prior.paidCents);
+console.log('Ver Pix de acertos semanais anteriores de R$ 116,00 e R$ 251,48 sem alterar o saldo ou as ordens.');
+
 await call('/api/master/companies',null,{name:'Filial Teste',slug:'filial',adminUser:'admin',adminPassword:password},201,{'X-Master-Key':env.MASTER_KEY});
 const branch='/t/filial/api/';
 const branchAdmin=(await call(branch+'login',null,{username:'admin',password})).token;

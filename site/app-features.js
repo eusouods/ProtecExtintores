@@ -41,8 +41,8 @@
     if(sessionStorage.getItem(roleKey))localStorage.setItem(roleKey,sessionStorage.getItem(roleKey));
   }
   window.apiCall = async function(path, method = 'GET', data = null) {
-    const headers = {'Content-Type':'application/json'};
-    const token = localStorage.getItem(tokenKey);
+    const headers = data ? {'Content-Type':'application/json'} : {};
+    const token = path === '/api/public' || path === '/api/login' ? null : localStorage.getItem(tokenKey);
     if (token) headers.Authorization = 'Bearer ' + token;
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),15000);

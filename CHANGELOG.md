@@ -5,7 +5,8 @@ Este arquivo guarda o diário de versões que antes ficava no README. O guia atu
 ## Versão 106 — Oficina, Pix e controle por empresa
 
 - Corrigidos o envio de ordens no navegador, o vínculo de peças e vídeos, as baixas de estoque, os acertos Pix e os valores por item.
-- Atalhos e rascunhos separados por empresa. Consulte [os cuidados com rascunhos anteriores e a atualização dos três destinos](VERSAO-106.md).
+- O painel e o gestor passam a ser publicados exclusivamente no GitHub Pages. **Abrir site** e **Copiar link** preservam a empresa selecionada. A Cloudflare atende a API e a antiga rota `/gestor` redireciona para o GitHub Pages.
+- Atalhos e rascunhos separados por empresa. Antes da desativação do Worker de interface, consulte [os cuidados com rascunhos locais e a troca de favoritos](VERSAO-106.md).
 - A navegação no celular e por teclado foi revista. Interface e API agora usam a mesma suíte de testes em memória antes do Pages.
 
 ## Multiempresa — Etapa 4 (sem identidade e só para equipe) (versão 82)
