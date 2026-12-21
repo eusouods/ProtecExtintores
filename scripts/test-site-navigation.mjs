@@ -48,7 +48,7 @@ try {
   await once(server, 'listening');
   const url = `http://127.0.0.1:${server.address().port}/index.html`;
   const chrome = process.env.PROTEC_TEST_CHROME || (process.platform === 'win32'
-    ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : 'google-chrome');
+    ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : '/usr/bin/google-chrome');
   browser = await chromium.launch({executablePath:chrome, headless:true, args:['--disable-background-networking','--disable-extensions']});
   const page = await browser.newPage({viewport:null});
   const session = await page.context().newCDPSession(page);
